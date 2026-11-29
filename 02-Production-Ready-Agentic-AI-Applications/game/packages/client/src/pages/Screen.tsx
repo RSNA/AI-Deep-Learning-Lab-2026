@@ -35,7 +35,8 @@ function Street({ theme, height = 128 }: { theme: string; height?: number }) {
 function Header({ v, clock }: { v: ScreenView; clock: ClockRef | null }) {
   const phase = phaseOfStage(v.stage)
   const timed = clock?.clock.stageEndsAtMs !== null && clock !== null
-  const joinShort = v.session.joinUrl.replace(/^https?:\/\//, '')
+  // The whole address, with https://, so that a browser that is given it does not try http first (Pouria, 2026-11-29).
+  const joinShort = v.session.joinUrl
   const slide = v.scene === 'slides' ? v.slide : null
   return (
     <div style={{ height: 132, flexShrink: 0, padding: '0 40px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', background: 'var(--bar)', color: '#fff' }}>
@@ -321,8 +322,8 @@ function Lobby({ v }: { v: ScreenView }) {
     <div style={{ flexGrow: 1, padding: '40px 56px', display: 'grid', gridTemplateColumns: '560px minmax(0, 1fr)', gap: 48, minHeight: 0 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20, alignItems: 'flex-start' }}>
         <Qr url={v.session.joinUrl} size={460} />
-        <div className="face" style={{ fontSize: 56, lineHeight: 1 }}>{v.session.joinUrl.replace(/^https?:\/\//, '')}</div>
-        <div style={{ fontSize: 28, fontWeight: 700 }} className="muted">Scan the code with your phone, or type the address on a laptop. No account is needed.</div>
+        <div className="face" style={{ fontSize: 52, lineHeight: 1, whiteSpace: 'nowrap' }}>{v.session.joinUrl}</div>
+        <div style={{ fontSize: 28, fontWeight: 700 }} className="muted">Open the link in your laptop browser. No account is needed.</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${v.counts.bySystem.length}, 1fr)`, gap: 20 }}>

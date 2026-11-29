@@ -38,7 +38,7 @@ function QrBox({ sl, joinUrl }: { sl: SlideView; joinUrl: string }) {
     <div className="sl-qr">
       {url ? <Qr url={url} /> : <div className="qr empty">The QR code comes here</div>}
       <div className="lab">{q.label ?? (url ? short(url) : '')}</div>
-      {q.show === 'join' && q.label && <div className="sub">{short(joinUrl)}</div>}
+      {q.show === 'join' && q.label && <div className="sub">{joinUrl}</div>}
     </div>
   )
 }
