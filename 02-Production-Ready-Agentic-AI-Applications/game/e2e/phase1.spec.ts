@@ -64,44 +64,44 @@ test('the laptop screen: three columns, the assessment, a full class, a refresh,
   await page.getByRole('button', { name: 'End tour' }).click()
   await expect(page.locator('.colhead h2')).toHaveText(['Investigations', 'Evidence', 'Your assessment'])
   await expect(page.locator('.cards .card').first()).toHaveAttribute('data-card', 'letter')
-  await expect(page.locator('.ask')).toHaveText('Find the 1 problem that needs an agentic system, the 1 that needs one AI model, the 2 that need no AI and the 2 that are not real.')
+  await expect(page.locator('.ask')).toHaveText('Find the 2 problems that are not real, the 2 that need no AI, the 1 that needs one AI model and the 1 that needs an agentic system.')
   await expect(page.locator('.asec.unsorted .acard')).toHaveCount(6)
   await expect(page.locator('.asec[data-class]')).toHaveCount(4)
   await expect(page.locator('.spot, [draggable="true"]')).toHaveCount(0)
   await noOverflow(page)
 
-  // The classes read from the most automation down: Agentic, One model, No AI, Not a problem.
-  await expect(page.locator('.asec[data-class] .ahead .an')).toContainText(['Agentic', 'One model', 'No AI', 'Not real'])
-  await expect(page.locator('.asec.unsorted .acard').first().locator('.four button:not(.clr)')).toContainText(['Agentic', 'One model', 'No AI', 'Not real'])
+  // The classes read from no problem up to the most automation: Not a problem, No AI, One model, Agentic.
+  await expect(page.locator('.asec[data-class] .ahead .an')).toContainText(['Not real', 'No AI', 'One model', 'Agentic'])
+  await expect(page.locator('.asec.unsorted .acard').first().locator('.four button:not(.clr)')).toContainText(['Not real', 'No AI', 'One model', 'Agentic'])
   // A press moves the card into its section, at the end. Back to Unsorted keeps pack order.
   const all = await unsortedTitles(page)
-  await page.locator('.asec.unsorted .acard').first().locator('.four button').nth(3).click()
-  await expect.poll(() => classTitles(page, 3)).toEqual([all[0]])
-  await expect(page.locator('.asec[data-class]').nth(3).locator('.ahead')).toContainText('1 of 2')
-  await page.locator('.asec.unsorted .acard').first().locator('.four button').nth(3).click()
-  await expect.poll(() => classTitles(page, 3)).toEqual([all[0], all[1]])
+  await page.locator('.asec.unsorted .acard').first().locator('.four button').nth(0).click()
+  await expect.poll(() => classTitles(page, 0)).toEqual([all[0]])
+  await expect(page.locator('.asec[data-class]').nth(0).locator('.ahead')).toContainText('1 of 2')
+  await page.locator('.asec.unsorted .acard').first().locator('.four button').nth(0).click()
+  await expect.poll(() => classTitles(page, 0)).toEqual([all[0], all[1]])
   // Straight to another class, then back to Unsorted.
-  await page.locator('.asec[data-class]').nth(3).locator('.acard').first().locator('.four button').nth(2).click()
-  await expect.poll(() => classTitles(page, 2)).toEqual([all[0]])
-  await page.locator('.asec[data-class]').nth(2).locator('.acard').first().getByRole('button', { name: 'Back to Unsorted' }).click()
+  await page.locator('.asec[data-class]').nth(0).locator('.acard').first().locator('.four button').nth(1).click()
+  await expect.poll(() => classTitles(page, 1)).toEqual([all[0]])
+  await page.locator('.asec[data-class]').nth(1).locator('.acard').first().getByRole('button', { name: 'Back to Unsorted' }).click()
   await expect.poll(() => unsortedTitles(page)).toEqual(all.filter((t) => t !== all[1]))
 
   // The keys: 1 to 4 pick a class in the order shown, 0 sends back.
   const card = page.locator('.asec.unsorted .acard').first()
   const t1 = (await card.locator('.at').textContent())!
   await card.focus()
-  await page.keyboard.press('1')
-  await expect.poll(() => classTitles(page, 0)).toEqual([t1])
+  await page.keyboard.press('4')
+  await expect.poll(() => classTitles(page, 3)).toEqual([t1])
   // A full class asks which problem goes back to Unsorted.
   const next = page.locator('.asec.unsorted .acard').first()
   const t2 = (await next.locator('.at').textContent())!
-  await next.locator('.four button').nth(0).click()
+  await next.locator('.four button').nth(3).click()
   await expect(page.getByText('Agentic is full. Which problem goes back to Unsorted?')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(t1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click()
-  await expect.poll(() => classTitles(page, 0)).toEqual([t2])
+  await expect.poll(() => classTitles(page, 3)).toEqual([t2])
   await expect.poll(() => unsortedTitles(page)).toContain(t1)
   // A sorted card is compact and opens on a click.
-  const sorted = page.locator('.asec[data-class]').nth(0).locator('.acard').first()
+  const sorted = page.locator('.asec[data-class]').nth(3).locator('.acard').first()
   await expect(sorted.locator('.ad')).toHaveCount(0)
   await sorted.locator('button.at').click()
   await expect(sorted.locator('.ad')).toHaveCount(1)
@@ -113,7 +113,7 @@ test('the laptop screen: three columns, the assessment, a full class, a refresh,
   // A refresh brings the same assessment back, and the letter does not pop up again.
   await page.waitForTimeout(800)
   await page.reload()
-  await expect.poll(() => classTitles(page, 0)).toEqual([t2])
+  await expect.poll(() => classTitles(page, 3)).toEqual([t2])
   await expect(page.getByText('A letter for you')).toHaveCount(0)
 
   // The panel: the practice facts, then collapsed.
@@ -183,9 +183,9 @@ test('the phone: three tabs, the same assessment, a full class, the evidence and
   await expect(page.locator('.bwrow')).toBeVisible()
   await page.locator('.ptabs button', { hasText: 'Assessment' }).tap()
   await expect(page.locator('.asec.unsorted .acard')).toHaveCount(6)
-  await page.locator('.asec.unsorted .acard').nth(0).locator('.four button').nth(0).tap()
-  await expect(page.locator('.strip > div').nth(0)).toContainText('1 of 1')
-  await page.locator('.asec.unsorted .acard').nth(0).locator('.four button').nth(0).tap()
+  await page.locator('.asec.unsorted .acard').nth(0).locator('.four button').nth(3).tap()
+  await expect(page.locator('.strip > div').nth(3)).toContainText('1 of 1')
+  await page.locator('.asec.unsorted .acard').nth(0).locator('.four button').nth(3).tap()
   await expect(page.getByText(/is full/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).tap()
   // From a problem to the evidence and back. The panel starts collapsed on a phone.
@@ -195,6 +195,35 @@ test('the phone: three tabs, the same assessment, a full class, the evidence and
   await page.getByRole('button', { name: /Back to:/ }).tap()
   await expect(page.locator('.asec.unsorted .acard')).toHaveCount(5)
   await noOverflow(page)
+  s.close()
+})
+
+test('the phone: an investigation with a chart shows the chart in its own row when it ends, with the way to the whole card', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only')
+  const s = await setup(page, 'E2E plot phone')
+  await s.host('set_scale', { scale: 6 })
+  await joinPicked(page, s.code, 'Plot Phone', /Riverbend/)
+  await s.host('next'); await s.host('next')
+  await page.getByRole('button', { name: 'Start investigating' }).tap()
+  await page.getByRole('button', { name: 'End tour' }).tap()
+  await page.locator('.ptabs button', { hasText: 'Investigations' }).tap()
+  const row = page.locator('.irow', { hasText: 'Pull the desk queue by weekday' })
+  await row.getByRole('button', { name: 'Start' }).tap()
+  // The evidence is behind another tab on a phone, so the chart comes to the player.
+  const plot = row.locator('[data-plot]')
+  await expect(plot).toBeVisible({ timeout: 15_000 })
+  await expect(plot).toContainText('Desk wait by weekday')
+  await expect(plot.locator('svg[role="img"]')).toBeVisible()
+  await expect(plot).toContainText('This investigation has finished. You can read the whole card under Evidence.')
+  await noOverflow(page)
+  await noErrorNames(page)
+  // The whole card is one tap away, and the chart does not come back in the list afterwards.
+  await plot.getByRole('button', { name: 'Read the whole card' }).tap()
+  await expect(page.locator('.ptabs button', { hasText: 'Evidence' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-card="rb-look-queue"]')).toBeVisible()
+  await page.locator('.ptabs button', { hasText: 'Investigations' }).tap()
+  await expect(row.getByRole('button', { name: /Done/ })).toBeVisible()
+  await expect(row.locator('[data-plot]')).toHaveCount(0)
   s.close()
 })
 
@@ -376,7 +405,9 @@ test('a game that starts again and ends: a dialog keeps its field, the players f
   // Phase 1 opens with its letter. The player picks one card per row, and the menu has no ladder.
   const next = page.getByRole('button', { name: /^Next:/ })
   await next.click()
-  await next.click()
+  // Short of time, the facilitator leaves the opening slides out, and the console asks first.
+  await page.getByRole('button', { name: 'Skip the slides that are left.' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes, go on to Phase 1' }).click()
   await pp.getByRole('button', { name: 'Start investigating' }).click()
   await pp.getByRole('button', { name: 'End tour' }).click()
   const perRow = () => pp.locator('.cards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
@@ -390,8 +421,8 @@ test('a game that starts again and ends: a dialog keeps its field, the players f
   await expect(pp.getByText('The automation ladder')).toHaveCount(0)
   await pp.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   const picked = (await pp.locator('.asec.unsorted .acard').first().locator('.at').textContent())!
-  await pp.locator('.asec.unsorted .acard').first().locator('.four button').nth(0).click()
-  await expect(pp.locator('.asec[data-class]').first().locator('.acard')).toHaveCount(1)
+  await pp.locator('.asec.unsorted .acard').first().locator('.four button').nth(3).click()
+  await expect(pp.locator('.asec[data-class]').last().locator('.acard')).toHaveCount(1)
   // The host looks at the player: every problem under its true class, the pick with its mark, the reason behind a button.
   await page.locator('.plook').first().click()
   const look = page.getByRole('dialog')

@@ -773,8 +773,8 @@ function screenReveal(s: SessionState, pack: Pack): ScreenView['reveal'] {
 // Host console
 // ------------------------------------------------------------------------------------------
 const SEGMENT_LABELS: Record<string, string> = {
-  join: 'Join', intro_slides: 'Intro slides', planning: 'Phase 1', help_slides_1: 'Help 1',
-  development: 'Phase 2', help_slides_2: 'Help 2', maintaining: 'Phase 3', help_slides_3: 'Help 3',
+  join: 'Join', intro_slides: 'Intro slides', planning: 'Phase 1', help_slides_1: 'Slides',
+  development: 'Phase 2', help_slides_2: 'Slides', maintaining: 'Phase 3', help_slides_3: 'Slides',
   reflection: 'Reflection', winners: 'Winners',
 }
 

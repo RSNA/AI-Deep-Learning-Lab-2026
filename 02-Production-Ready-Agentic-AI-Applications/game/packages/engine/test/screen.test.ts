@@ -2,7 +2,7 @@
 // 6.11, 6.12 and 9): slides and where they may go, the stage rules of the screen, the empty
 // letter, band labels, and the people of a practice.
 import { describe, expect, it } from 'vitest'
-import { PLAY_STAGES, type SlideView } from '@lab02/protocol'
+import { PLAY_STAGES, STAGES, type SlideView } from '@lab02/protocol'
 
 type SlideChart = SlideView['charts'][number]
 import { advance, createSession, deckSlides, project, sectionStartFor, shownScene, slidesMirrored } from '../src/index.ts'
@@ -422,5 +422,127 @@ describe('follow the game while a phase is played', () => {
     expect(cards[0]!.now).toEqual([a.public.title])
     expect(cards[0]!.facts.map((f) => f.label)).toEqual(['Insights found', 'Problems sorted', 'Assessment'])
     expect(cards[0]!.facts[0]!.value).toBe(`0 of ${pack.game.phases.planning.investigations.per_system}`)
+  })
+})
+
+describe('the big Back and Next of the console', () => {
+  const step = (s: ReturnType<typeof newSession>, delta: 1 | -1, more: { skip?: boolean; slide?: number; stage?: string } = {}, now = 0) =>
+    host(s, 'step', { delta, stage: more.stage ?? s.stage, slide: more.slide ?? s.screen.slide, ...(more.skip ? { skip: true } : {}) }, now)
+  const sectionOfStage = (stage: string) => {
+    const mine = flat.filter((f) => f.section.stage === stage)
+    return { start: mine[0]!.index, last: mine[mine.length - 1]!.index }
+  }
+
+  it('walks every slide of a stage before it moves the game on, and shows each slide to the room', () => {
+    const s = newSession()
+    join(s, 'p1', 'Alpha Branch')
+    const seen: string[] = [s.stage]
+    const slides: number[] = []
+    let t = 0
+    for (let i = 0; i < 400 && s.stage !== 'winners'; i++) {
+      t += 1000
+      const before = s.stage
+      const r = s.stageEndsAtMs !== null ? host(s, 'end_now', {}, t) : step(s, 1, {}, t)
+      expect(r.ok).toBe(true)
+      if (s.stage !== before) seen.push(s.stage)
+      if (shownScene(s, pack) === 'slides') slides.push(s.screen.slide)
+    }
+    expect(seen).toEqual(STAGES.slice(0, STAGES.indexOf('winners') + 1))
+    // Every slide of the deck was on the projector once, in order, and none was left out.
+    expect(slides).toEqual(flat.map((f) => f.index))
+    expect((s.shown ?? []).slice().sort((a, b) => a - b)).toEqual(flat.map((f) => f.index))
+  })
+
+  it('goes back inside the section of the stage and not before its first slide', () => {
+    const s = newSession()
+    step(s, 1)
+    expect(s.stage).toBe('intro')
+    const sec = sectionOfStage('intro')
+    expect(s.screen.slide).toBe(sec.start)
+    expect(step(s, -1)).toMatchObject({ ok: false, error: 'wrong_stage' })
+    if (sec.last > sec.start) {
+      step(s, 1)
+      expect(s.screen.slide).toBe(sec.start + 1)
+      expect(step(s, -1).ok).toBe(true)
+      expect(s.screen.slide).toBe(sec.start)
+      expect(s.stage).toBe('intro')
+    }
+  })
+
+  it('does nothing on a press that was meant for an earlier screen', () => {
+    const s = newSession()
+    // Two quick presses in the lobby: the second still names the lobby and must not skip the slides.
+    step(s, 1, { stage: 'lobby' })
+    expect(step(s, 1, { stage: 'lobby' }).ok).toBe(true)
+    expect(s.stage).toBe('intro')
+    const sec = sectionOfStage('intro')
+    expect(s.screen.slide).toBe(sec.start)
+    // On the last slide a press from a console that has not seen it yet does not start the phase.
+    host(s, 'slide_to', { index: sec.last })
+    expect(step(s, 1, { slide: sec.last - 1 }).ok).toBe(true)
+    expect(s.stage).toBe('intro')
+    expect(step(s, 1, { slide: sec.last }).ok).toBe(true)
+    expect(s.stage).toBe('planning.play')
+  })
+
+  it('skips the slides that are left only when asked to', () => {
+    const s = newSession()
+    step(s, 1)
+    expect(step(s, 1, { skip: true }).ok).toBe(true)
+    expect(s.stage).toBe('planning.play')
+    expect(step(s, 1)).toMatchObject({ ok: false, error: 'wrong_stage' })
+  })
+
+  it('brings the projector back to the slides when the next stage has slides', () => {
+    const s = newSession()
+    join(s, 'p1', 'Alpha Branch')
+    step(s, 1); step(s, 1, { skip: true }, 1000)
+    host(s, 'screen_scene', { scene: 'play' }, 2000)
+    host(s, 'end_now', {}, 3000)
+    expect(s.stage).toBe('planning.reveal')
+    expect(step(s, 1, {}, 4000).ok).toBe(true)
+    expect(s.stage).toBe('break.planning')
+    expect(shownScene(s, pack)).toBe('slides')
+    expect(s.screen.slide).toBe(sectionOfStage('break.planning').start)
+    expect(slidesMirrored(s, pack)).toBe(true)
+  })
+})
+
+describe('slides on every screen in a paused phase', () => {
+  it('needs the pause, shows any slide to every player, and ends when the phase runs again', () => {
+    const s = newSession()
+    join(s, 'p1', 'Alpha Branch')
+    host(s, 'next'); host(s, 'next', {}, 1000)
+    expect(PLAY_STAGES).toContain(s.stage)
+    expect(host(s, 'screen_scene', { scene: 'slides', mirror: true, paused: false }, 2000)).toMatchObject({ ok: false, error: 'not_during_play' })
+    expect(host(s, 'screen_scene', { scene: 'slides', mirror: true, paused: true }, 2000).ok).toBe(true)
+    expect(slidesMirrored(s, pack)).toBe(true)
+    expect(host(s, 'slide_to', { index: 1 }, 2000).ok).toBe(true)
+    expect(project.playerView(s, pack, 'p1', 'C').slide?.id).toBe(flat[1]!.slide.id)
+    // The big Back and Next walk the deck here and never end the phase.
+    expect(host(s, 'step', { delta: 1, stage: s.stage, slide: 1 }, 2000).ok).toBe(true)
+    expect(host(s, 'step', { delta: -1, stage: s.stage, slide: 2 }, 2000).ok).toBe(true)
+    expect(s.screen.slide).toBe(1)
+    expect(PLAY_STAGES).toContain(s.stage)
+    // Resume: the server sends the projector back to the game, and the players with it.
+    expect(host(s, 'screen_scene', { scene: 'auto', paused: false }, 2000).ok).toBe(true)
+    expect(slidesMirrored(s, pack)).toBe(false)
+    expect(s.screen.held).toBe(false)
+    expect(project.playerView(s, pack, 'p1', 'C').slide).toBeNull()
+    expect(shownScene(s, pack)).toBe('play')
+  })
+
+  it('the checkbox works the same way, and the end of the phase ends it too', () => {
+    const s = newSession()
+    join(s, 'p1', 'Alpha Branch')
+    host(s, 'next'); host(s, 'next', {}, 1000)
+    host(s, 'screen_scene', { scene: 'slides', paused: true }, 2000)
+    expect(slidesMirrored(s, pack)).toBe(false)
+    expect(host(s, 'screen_mirror', { mirror: true, paused: false }, 2000)).toMatchObject({ ok: false, error: 'not_during_play' })
+    expect(host(s, 'screen_mirror', { mirror: true, paused: true }, 2000).ok).toBe(true)
+    expect(slidesMirrored(s, pack)).toBe(true)
+    host(s, 'end_now', {}, 3000)
+    expect(s.screen.held).toBe(false)
+    expect(slidesMirrored(s, pack)).toBe(false)
   })
 })

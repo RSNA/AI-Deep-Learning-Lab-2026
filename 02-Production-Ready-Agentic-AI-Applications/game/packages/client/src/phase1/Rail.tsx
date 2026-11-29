@@ -11,6 +11,7 @@ import { useTheme } from '../lib/theme.ts'
 import { Room } from '../scene/Room.tsx'
 import { METHOD_CLASS } from './Cards.tsx'
 import { P1 } from './copy.ts'
+import { FinishedPlot, useFreshPlots } from './Plot.tsx'
 
 const BUBBLE_MS = 2800
 
@@ -64,13 +65,14 @@ export function Bandwidth({ total, free, economy = false }: { total: number; fre
         <Blocks n={total} held={total - free} flash={flash} />
         <span className="bwf">{P1.freeOf(free, total)}</span>
       </div>
-      <div className="bwline">{P1.bwLine}{economy && <> {P1.economyLine2}</>}</div>
+      <div className="bwline"><u>{P1.bwStrong}</u> {P1.bwLine}{economy && <> {P1.economyLine2}</>}</div>
     </div>
   )
 }
 
-export function InvestigationList({ content, pv, onShowCard }: { content: PlanningContent; pv: PlanningView; onShowCard: (inv: string) => void }) {
+export function InvestigationList({ content, pv, onShowCard, phone = false }: { content: PlanningContent; pv: PlanningView; onShowCard: (inv: string) => void; phone?: boolean }) {
   useTick(250)
+  const plots = useFreshPlots(usePlayer((s) => `${s.view!.me.id}-${s.view!.run}`), pv)
   const clock = usePlayer((s) => s.clock)
   const welcome = usePlayer((s) => s.welcome)!
   const said = usePlayer((s) => s.said)
@@ -159,6 +161,7 @@ export function InvestigationList({ content, pv, onShowCard }: { content: Planni
                 </div>
               </div>
             )}
+            {phone && state === 'done' && plots.plotOf(inv.id) && <FinishedPlot tile={plots.plotOf(inv.id)!} onCard={() => { plots.settle(inv.id); onShowCard(inv.id) }} onGo={() => plots.settle(inv.id)} />}
             {refused?.id === inv.id && <div className="err irefused" role="alert">{refused.text}</div>}
           </div>
         )
@@ -180,7 +183,7 @@ export function Investigations({ content, pv, onShowCard, phone = false }: { con
       )}
       <Bandwidth total={content.rules.bandwidth} free={pv.status === 'playing' ? pv.bandwidthFree : content.rules.bandwidth} economy={content.rules.economy} />
       <div className="colscroll">
-        <InvestigationList content={content} pv={pv} onShowCard={onShowCard} />
+        <InvestigationList content={content} pv={pv} onShowCard={onShowCard} phone={phone} />
       </div>
     </section>
   )

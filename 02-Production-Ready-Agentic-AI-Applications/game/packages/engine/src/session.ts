@@ -285,6 +285,7 @@ function enterStage(s: SessionState, pack: Pack, stage: StageId, at: GameMs): Ou
   // Section 6.13. Following the game into a slide stage, the deck moves to the section unless the
   // host is already inside it, and the slides go to every player's screen. A play stage ends
   // the mirror, and so does any stage where the projector leaves the slides.
+  if (s.screen.held) { s.screen.held = false; s.screen.mirror = false }
   const sec = s.screen.scene === 'auto' ? sectionOf(pack, stage) : null
   if (sec) {
     if (s.screen.slide < sec.start || s.screen.slide >= sec.start + sec.count) s.screen.slide = sec.start
@@ -405,6 +406,36 @@ function hostCommand(s: SessionState, pack: Pack, type: string, payload: unknown
       if (opens && PHASE_MODULES[opens].implemented && !pack.phasesAvailable[opens]) return fail('not_available')
       return { ok: true, ...enterStage(s, pack, next, now) }
     }
+    case 'step': {
+      if (s.stage === 'closed') return fail('wrong_stage')
+      // A press that was meant for a stage the game has left does nothing.
+      if (cmd.payload.stage !== s.stage) return done()
+      const n = deckSlides(pack).length
+      const onSlides = n > 0 && shownScene(s, pack) === 'slides'
+      const sec = sectionOf(pack, s.stage)
+      // In a paused phase the buttons walk the whole deck. Outside a phase they stay in the
+      // section of the stage, and Next leaves it after its last slide.
+      const first = timed ? 0 : sec ? sec.start : n
+      const last = timed ? n - 1 : sec ? sec.start + sec.count - 1 : -1
+      if (cmd.payload.delta === -1) {
+        if (!onSlides || s.screen.slide <= first) return fail('wrong_stage')
+        s.screen.slide -= 1
+        break
+      }
+      if (onSlides && s.screen.slide < last && !cmd.payload.skip) {
+        s.screen.slide += 1
+        break
+      }
+      if (timed) return fail('wrong_stage')
+      // The last slide leads to the next stage only when the console had seen it.
+      if (onSlides && sec && s.screen.slide === last && cmd.payload.slide !== last && !cmd.payload.skip) return done()
+      const next = nextStageOf(s.stage)!
+      const opens = PHASES.find((ph) => FIRST_STAGE[ph] === next)
+      if (opens && PHASE_MODULES[opens].implemented && !pack.phasesAvailable[opens]) return fail('not_available')
+      // A stage with slides shows them: the projector follows the game again.
+      if (sectionOf(pack, next) && s.screen.scene !== 'auto') { s.screen.scene = 'auto'; s.screen.spotlight = null }
+      return { ok: true, ...enterStage(s, pack, next, now) }
+    }
     case 'extend': {
       if (!timed) return fail('wrong_stage')
       s.stageEndsAtMs! += cmd.payload.seconds * 1000
@@ -476,7 +507,7 @@ function hostCommand(s: SessionState, pack: Pack, type: string, payload: unknown
       s.stageLog = []
       s.shown = []
       s.run = (s.run ?? 0) + 1
-      s.screen = { ...s.screen, scene: 'auto', slide: 0, spotlight: null, mirror: false }
+      s.screen = { ...s.screen, scene: 'auto', slide: 0, spotlight: null, mirror: false, held: false }
       return { ok: true, ...enterStage(s, pack, 'lobby', now) }
     }
     case 'rename_session': {
@@ -499,14 +530,19 @@ function hostCommand(s: SessionState, pack: Pack, type: string, payload: unknown
       if (scene === 'play' && s.opened.length === 0) return fail('no_scores_yet')
       if (scene === 'slides' && deckSlides(pack).length === 0) return fail('no_deck')
       if (scene === 'spotlight' && !s.screen.spotlight) return fail('unknown_player')
-      if (cmd.payload.mirror && (scene !== 'slides' || PLAY_STAGES.includes(s.stage))) return fail('not_during_play')
+      // In a phase the players' screens show the slides only while the game is paused.
+      const inPlay = PLAY_STAGES.includes(s.stage)
+      if (cmd.payload.mirror && (scene !== 'slides' || (inPlay && !cmd.payload.paused))) return fail('not_during_play')
       s.screen.scene = scene
       s.screen.mirror = scene === 'slides' && !!cmd.payload.mirror
+      s.screen.held = s.screen.mirror && inPlay
       break
     }
     case 'screen_mirror': {
-      if (cmd.payload.mirror && (PLAY_STAGES.includes(s.stage) || shownScene(s, pack) !== 'slides')) return fail('not_during_play')
+      const inPlay = PLAY_STAGES.includes(s.stage)
+      if (cmd.payload.mirror && ((inPlay && !cmd.payload.paused) || shownScene(s, pack) !== 'slides')) return fail('not_during_play')
       s.screen.mirror = cmd.payload.mirror
+      s.screen.held = cmd.payload.mirror && inPlay
       touchAll(s)
       s.rev++
       return done({ dirty: 'all', events: [{ kind: 'screen', atMs: now }] })
@@ -570,12 +606,13 @@ export function shownScene(s: SessionState, pack: Pack): SceneId {
 
 /** The mirror ends when the projector does not show the slides, and in every play stage. */
 function endMirrorIfOff(s: SessionState, pack: Pack): void {
-  if (s.screen.mirror && (PLAY_STAGES.includes(s.stage) || shownScene(s, pack) !== 'slides')) s.screen.mirror = false
+  if (s.screen.mirror && ((PLAY_STAGES.includes(s.stage) && !s.screen.held) || shownScene(s, pack) !== 'slides')) s.screen.mirror = false
+  if (!s.screen.mirror && s.screen.held) s.screen.held = false
 }
 
-/** Whether every player's screen shows the current slide now. */
+/** Whether every player's screen shows the current slide now. In a phase only while it is paused. */
 export function slidesMirrored(s: SessionState, pack: Pack): boolean {
-  return !!s.screen.mirror && !PLAY_STAGES.includes(s.stage) && shownScene(s, pack) === 'slides' && deckSlides(pack).length > 0
+  return !!s.screen.mirror && (!PLAY_STAGES.includes(s.stage) || !!s.screen.held) && shownScene(s, pack) === 'slides' && deckSlides(pack).length > 0
 }
 
 /** Apply one command at game time `now`. The caller has already called `advance(s, pack, now)`. */
@@ -615,6 +652,6 @@ export function soloCommand(s: SessionState, pack: Pack, type: string, payload: 
 
 /** Host commands that the engine applies (the rest act on the server's clock or sockets). */
 export const ENGINE_HOST_COMMANDS = new Set([
-  'next', 'extend', 'end_now', 'rename_player', 'remove_player', 'reset_stage', 'restart_game', 'close', 'rename_session',
+  'next', 'step', 'extend', 'end_now', 'rename_player', 'remove_player', 'reset_stage', 'restart_game', 'close', 'rename_session',
   'screen_scene', 'screen_mirror', 'slide_to', 'screen_theme', 'screen_filter', 'slide', 'spotlight',
 ])

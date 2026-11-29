@@ -19,8 +19,15 @@ export const HostCommand = z.discriminatedUnion('type', [
   S({ type: z.literal('restart_game'), payload: S({ confirm: z.string() }) }),
   S({ type: z.literal('close'), payload: S({ confirm: z.string() }) }),
   S({ type: z.literal('rejoin_code'), payload: S({ playerId: z.string() }) }),
-  S({ type: z.literal('screen_scene'), payload: S({ scene: SceneId, mirror: z.boolean().optional() }) }),
-  S({ type: z.literal('screen_mirror'), payload: S({ mirror: z.boolean() }) }),
+  // The big Next and Back of the console. Next shows the next slide of the section of the stage
+  // and moves the game on only after its last slide. `stage` and `slide` are what the console
+  // saw when the button was pressed, so that a second press that was meant for the old screen
+  // does nothing. `skip` leaves the slides that are left.
+  S({ type: z.literal('step'), payload: S({ delta: z.union([z.literal(1), z.literal(-1)]), stage: StageId, slide: Int.min(0), skip: z.boolean().optional() }) }),
+  // `paused` is set by the server from its clock, never by a console: a paused phase may show
+  // the slides on every player's screen.
+  S({ type: z.literal('screen_scene'), payload: S({ scene: SceneId, mirror: z.boolean().optional(), paused: z.boolean().optional() }) }),
+  S({ type: z.literal('screen_mirror'), payload: S({ mirror: z.boolean(), paused: z.boolean().optional() }) }),
   S({ type: z.literal('slide_to'), payload: S({ index: Int.min(0) }) }),
   S({ type: z.literal('screen_theme'), payload: S({ theme: Theme }) }),
   // `phase` picks the leaderboard of one phase, with the health systems side by side.

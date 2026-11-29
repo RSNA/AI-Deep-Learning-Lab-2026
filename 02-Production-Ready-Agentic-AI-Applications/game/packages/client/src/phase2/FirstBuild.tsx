@@ -9,9 +9,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { DevelopmentContent, DevelopmentView } from '@lab02/protocol'
-import { GUIDE_PAD, placeCard, useCardSize } from '../components/guideCard.ts'
+import { GUIDE_EDGE, GUIDE_PAD, guideDocks, guideFloor, placeCard, useCardSize } from '../components/guideCard.ts'
 import { gameNow, useTick } from '../lib/clock.ts'
-import { bringIntoView, shownChildrenRect, shownRect, type Rect } from '../lib/inView.ts'
+import { bringIntoView, bringIntoZone, shownChildrenRect, shownRect, type Rect } from '../lib/inView.ts'
 import { usePlayer } from '../lib/player.ts'
 import { store } from '../lib/storage.ts'
 import type { BoardApi, BoardTab } from './Board.tsx'
@@ -70,6 +70,29 @@ function targetOf(step: FirstStep): { el: HTMLElement | null; half: Half } {
   }
 }
 
+/**
+ * What the player has to press in a step, when it is one thing: the card never stands on it. Null
+ * where any of many things will do (an empty cell, a prompt) or nothing is pressed (a wait).
+ */
+function pressOf(step: FirstStep, half: Half, el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null
+  switch (step.id) {
+    case 'action': return el.querySelector<HTMLElement>('.ibtn.start') ?? el
+    case 'wait': case 'card': case 'validating': case 'done': return null
+    case 'place': case 'person': return half === 'a' ? el : null
+    case 'prompt': return half === 'a' ? el : null
+    case 'source': return half === 'a' ? (step.first ? el.querySelector<HTMLElement>(`[data-node="${step.first}"] .cport`) : null) ?? el.querySelector<HTMLElement>('.csource:not(.is-locked) .cport') ?? el : el
+    case 'validate': return el.querySelector<HTMLElement>('.vbtn') ?? el
+    default: return el
+  }
+}
+
+/** The foot of the top bar, which a part of the screen must stay below to show. */
+function barFoot(): number {
+  const bar = document.querySelector<HTMLElement>('.topbar')
+  return bar ? Math.max(0, Math.min(bar.getBoundingClientRect().bottom, window.innerHeight / 3)) : 0
+}
+
 /** The tab of a phone that holds a step. */
 function tabOf(step: FirstStep): BoardTab {
   switch (step.id) {
@@ -117,9 +140,11 @@ export function FirstBuild({ api, dv, content, who }: {
   useEffect(() => { if (open && !plan) { store.setFlag(doneKey); end() } }, [open, plan, doneKey, end])
 
   // Where the ring is, for which step it was measured: a new step starts unmeasured.
-  const [seen, setAt] = useState<{ key: string; rect: Rect | null; half: Half; sheet: boolean; covered: boolean }>({ key: '', rect: null, half: 'a', sheet: false, covered: false })
-  const [vw, setVw] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const [seen, setAt] = useState<{ key: string; rect: Rect | null; press: Rect | null; half: Half; sheet: boolean; covered: boolean }>({ key: '', rect: null, press: null, half: 'a', sheet: false, covered: false })
+  const [vw, setVw] = useState(() => ({ w: window.innerWidth, h: window.innerHeight, floor: window.innerHeight }))
   const card = useRef<HTMLDivElement>(null)
+  // On a small screen the card docks at the foot: where its top is then, once it has been measured for a half of a step.
+  const foot = useRef<{ key: string; top: number } | null>(null)
   // What changes the place of the ring: the step, and what it names.
   const stepKey = step ? JSON.stringify({ ...step, seconds: undefined, left: undefined, choices: undefined }) : ''
   const size = useCardSize(card, step ? `${stepKey}:${seen.half}:${seen.covered}` : '')
@@ -134,28 +159,42 @@ export function FirstBuild({ api, dv, content, who }: {
   useLayoutEffect(() => {
     if (!step) return
     let raf = 0
-    let scrolledFor = ''
+    let scrolledFor = '', zonedFor = '', zoned = 0, zonedAt = 0
     const measure = () => {
       const t = targetOf(step)
-      let rect: Rect | null = null
+      const pressEl = pressOf(step, t.half, t.el)
+      let rect: Rect | null = null, press: Rect | null = null
       if (t.el) {
         // The page comes to each half of a step once, wherever its part of the screen is: a row of
         // the board below the fold, a card under the board, a choice far down a list. After that
         // the player scrolls as they like.
         if (scrolledFor !== t.half) { scrolledFor = t.half; bringIntoView(t.el) }
+        // A card docked at the foot of a small screen: what the step is about comes to the room
+        // above it when the card has its size, and once more half a second later, because the
+        // step itself often changes the page under it (a line of the footer appears, a list
+        // grows). The page keeps room below for that (--guide-bottom).
+        const f = foot.current
+        if (zonedFor !== t.half) { zonedFor = t.half; zoned = 0 }
+        if (f && f.key === `${stepKey}:${t.half}` && (zoned === 0 || (zoned === 1 && performance.now() - zonedAt > 500))) {
+          zoned++
+          zonedAt = performance.now()
+          bringIntoZone(pressEl ?? t.el, barFoot(), f.top - GUIDE_EDGE - GUIDE_PAD)
+        }
         // The row of prompts is as wide as its window: the ring goes around the prompts that are in it.
         rect = t.el.classList.contains('pcards') ? shownChildrenRect(t.el) : shownRect(t.el)
+        press = pressEl ? shownRect(pressEl) : null
       }
       const sheet = !!t.el?.closest('.scrim')
       // A window that the step is not about (a question, a letter, a card opened to read) comes
       // first: the tutorial steps aside until it is closed.
       const covered = !sheet && !!document.querySelector('.scrim')
       setAt((p) => {
-        const same = p.key === stepKey && p.half === t.half && p.sheet === sheet && p.covered === covered && (p.rect === rect || (!!p.rect && !!rect
-          && Math.abs(p.rect.x - rect.x) < 0.5 && Math.abs(p.rect.y - rect.y) < 0.5 && Math.abs(p.rect.w - rect.w) < 0.5 && Math.abs(p.rect.h - rect.h) < 0.5))
-        return same ? p : { key: stepKey, rect, half: t.half, sheet, covered }
+        const alike = (a: Rect | null, b: Rect | null) => a === b || (!!a && !!b && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5)
+        const same = p.key === stepKey && p.half === t.half && p.sheet === sheet && p.covered === covered && alike(p.rect, rect) && alike(p.press, press)
+        return same ? p : { key: stepKey, rect, press, half: t.half, sheet, covered }
       })
-      setVw((p) => (p.w === window.innerWidth && p.h === window.innerHeight ? p : { w: window.innerWidth, h: window.innerHeight }))
+      const floor = guideFloor()
+      setVw((p) => (p.w === window.innerWidth && p.h === window.innerHeight && p.floor === floor ? p : { w: window.innerWidth, h: window.innerHeight, floor }))
       raf = requestAnimationFrame(measure)
     }
     raf = requestAnimationFrame(measure)
@@ -163,12 +202,21 @@ export function FirstBuild({ api, dv, content, who }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepKey])
 
+  // While the card is docked the page keeps room at its foot, and a window stays above the card:
+  // everything a step points at can then be brought clear of the card (base.css, --guide-bottom).
+  const reserve = step && plan && !seen.covered && size && guideDocks(vw) ? size.h + 2 * GUIDE_EDGE : 0
+  useEffect(() => {
+    if (!reserve) return
+    document.documentElement.style.setProperty('--guide-bottom', `${reserve}px`)
+    return () => { document.documentElement.style.removeProperty('--guide-bottom') }
+  }, [reserve])
+
   if (!step || !plan) return null
 
   const labelOf = (id: string | null) => content.workers.find((w) => w.id === id)?.label ?? ''
   const agent = inline(labelOf(plan.agent))
   const person = inline(labelOf(plan.person))
-  const at = seen.key === stepKey ? seen : { rect: null, half: 'a' as Half, sheet: false, covered: false }
+  const at = seen.key === stepKey ? seen : { rect: null, press: null, half: 'a' as Half, sheet: false, covered: false }
   const { rect, half } = at
   let title = '', text = '', more: string | null = null
   let primary: { label: string; press: () => void } | null = null
@@ -194,13 +242,15 @@ export function FirstBuild({ api, dv, content, who }: {
 
   // The card stands beside the ring and never over it while there is room (components/guideCard.ts).
   const { n, of } = firstStepNumber(plan, step.id)
-  const { left, top, width } = placeCard(rect, vw, size, 'corner')
+  const place = placeCard(rect, vw, size, 'corner', at.press)
+  const { left, top, width } = place
+  foot.current = place.docked && size && seen.key === stepKey ? { key: `${stepKey}:${half}`, top: vw.floor - size.h - GUIDE_EDGE } : null
 
   if (at.covered) return null
   return (
     <div className="fb">
       {rect && <div className={`fb-ring${at.sheet ? ' in-sheet' : ''}`} style={{ left: rect.x - GUIDE_PAD, top: rect.y - GUIDE_PAD, width: rect.w + 2 * GUIDE_PAD, height: rect.h + 2 * GUIDE_PAD }} />}
-      <div ref={card} className="fb-card guide-card" role="status" aria-live="polite" data-first-build={step.id} data-half={half} style={{ left, top, width }}>
+      <div ref={card} className={`fb-card guide-card${place.docked ? ' docked' : ''}`} role="status" aria-live="polite" data-first-build={step.id} data-half={half} style={{ left, top, width }}>
         <div className="tour-top">
           <span className="tour-label">{F.label}</span>
           <span className="tour-n">{F.stepOf(n, of)}</span>

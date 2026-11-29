@@ -561,6 +561,26 @@ test('the guided first build in a low window: the page scrolls to each step, dow
   s.close()
 })
 
+test('the guided first build on a short phone screen: the card docks at the foot, and what the player must press stays free of it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only')
+  test.setTimeout(150_000)
+  // A phone whose browser shows its bars leaves about this much of the screen.
+  await page.setViewportSize({ width: 390, height: 640 })
+  const s = await setup(page, 'E2E first build short phone', 3)
+  await joinPicked(page, s.code, 'First Short', /Riverbend/)
+  await toDevelopment(page, s, 'keep')
+  const card = page.locator('.fb-card')
+  await expect(card).toHaveClass(/docked/)
+  // The card is as wide as the screen and ends above the tabs.
+  const box = (await card.boundingBox())!, tabs = (await page.locator('.ptabs').boundingBox())!
+  expect(box.width).toBeGreaterThan(350)
+  expect(box.y + box.height).toBeLessThanOrEqual(tabs.y)
+  // Every step is done by a press on the thing itself: a press that the card took would stop the walk.
+  const seen = await followFirstBuild(page)
+  expect(seen.at(-1)).toBe('done:a')
+  s.close()
+})
+
 test('the guided first build can be skipped, catches up with a player who goes ahead, and stays away after a refresh', async ({ page }, info) => {
   test.skip(info.project.name !== 'laptop', 'laptop only')
   const s = await setup(page, 'E2E first build skip', 3)
