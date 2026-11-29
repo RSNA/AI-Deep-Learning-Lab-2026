@@ -15,6 +15,7 @@
 - **Moderator:** Bardia Khosravi, MD MPH MHPE — Yale University
 - **Presenter:** Vera Sorin, MD — Mayo Clinic
 - **Presenter:** Amirali Khosravi, MD — Mayo Clinic
+- **Facilitator:** Pouria Rouzrokh, MD MPH MHPE
 
 ## Overview
 
@@ -33,7 +34,15 @@ By the end of this session, participants will be able to:
 
 ## Materials
 
-Materials for this lab will be posted here before the meeting.
+| Material | Link |
+| --- | --- |
+| Instructions (step-by-step screenshots) | [instructions.pdf](./instructions.pdf) |
+
+## Demo
+
+The lab environment is online at **[https://01.rsna-dll.com](https://01.rsna-dll.com)** until **Sunday, December 6, 2026, 11:59 PM PT**. From that page you can open n8n, the EMR worklist and the FHIR endpoint.
+
+Sign in to n8n with the username and password provided to you at the lab.
 
 <!--
 PRESENTERS: Replace the line above with links to your materials. For example:
