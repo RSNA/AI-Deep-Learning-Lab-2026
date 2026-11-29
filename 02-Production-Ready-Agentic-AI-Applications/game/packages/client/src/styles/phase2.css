@@ -385,7 +385,8 @@
 /* As tall as the screen under the top bar, never as tall as its content: the tabs stay at the
    bottom and each tab scrolls inside. (A flex basis of 0 would have let the content set the height.) */
 .p2-phone { flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; height: calc(100vh - var(--top-h)); height: calc(100dvh - var(--top-h)); }
-.p2-phone-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); }
+/* Room at the foot while the card of the guided first build is docked there: the last row of a tab can be brought above it. */
+.p2-phone-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); padding-bottom: var(--guide-bottom, 0px); }
 .p2pmap { display: flex; flex-direction: column; min-height: 0; }
 .p2pmap .purse, .p2pcol .purse { padding: 8px 10px; background: var(--inset); border-bottom: 2px solid var(--soft); gap: 12px; }
 .p2pmap .gridscroll { flex-shrink: 0; }
@@ -740,3 +741,16 @@
 .cover-ink.faded { opacity: 0.08; }
 .cgrid.compact .cover-ink { stroke-width: 1.8; }
 .cgrid.compact .cover-ink.handoff { stroke-width: 4; }
+
+/* The tabs layout on a wide screen (a tablet, the inner screen of a folding phone held sideways):
+   the line of help stands beside the buttons of the map and the two shelves side by side, so the
+   grid starts higher, and from 860 px the grid is as wide as the screen and does not scroll
+   sideways, with the result in view. */
+@media (min-width: 700px) {
+  .p2-phone .mhint { flex: 1 1 240px; }
+  .p2-phone .shelves { flex-direction: row; flex-wrap: wrap; gap: 2px 28px; }
+  .p2-phone .shelf-t { width: auto; }
+}
+@media (min-width: 860px) {
+  .p2pmap .cgrid, .p2pmap .cgrid.dense, .p2pmap .cgrid.six { min-width: 0; }
+}

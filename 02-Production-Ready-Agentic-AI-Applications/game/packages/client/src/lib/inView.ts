@@ -38,3 +38,31 @@ export function bringIntoView(el: HTMLElement): void {
   if (!fits && s && s.y - r.top < 1 && s.h >= window.innerHeight / 2) return
   el.scrollIntoView({ block: fits ? 'center' : 'start', inline: 'nearest' })
 }
+
+/**
+ * Bring an element into a band of the window (from `top` to `bottom`), for a screen whose foot
+ * or head is taken by a card: one that fits the band comes to its middle, a taller one shows
+ * from its top. An element that is inside the band already stays where it is. The boxes that
+ * scroll around it are moved first, then the page.
+ */
+export function bringIntoZone(el: HTMLElement, top: number, bottom: number): void {
+  let lo = top, hi = bottom
+  const boxes: HTMLElement[] = []
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p)
+    if (!/(auto|scroll)/.test(s.overflowY)) continue
+    const c = p.getBoundingClientRect()
+    lo = Math.max(lo, c.top); hi = Math.min(hi, c.bottom)
+    if (p.scrollHeight > p.clientHeight + 1) boxes.push(p)
+  }
+  const r = el.getBoundingClientRect()
+  if (hi - lo < 30 || (r.top >= lo - 1 && r.bottom <= hi + 1)) return
+  let d = r.top - (r.height <= hi - lo ? lo + (hi - lo - r.height) / 2 : lo)
+  for (const p of boxes) {
+    if (Math.abs(d) < 1) return
+    const before = p.scrollTop
+    p.scrollTop = before + d
+    d -= p.scrollTop - before
+  }
+  if (Math.abs(d) >= 1) window.scrollBy({ top: d })
+}

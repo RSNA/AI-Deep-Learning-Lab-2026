@@ -7,9 +7,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { PhaseId } from '@lab02/protocol'
-import { bringIntoView, type Rect } from '../lib/inView.ts'
+import { bringIntoView, bringIntoZone, type Rect } from '../lib/inView.ts'
 import { store } from '../lib/storage.ts'
-import { GUIDE_PAD, placeCard, useCardSize } from './guideCard.ts'
+import { GUIDE_EDGE, GUIDE_PAD, guideFloor, placeCard, useCardSize } from './guideCard.ts'
 import { Sheet } from './ui.tsx'
 
 /** One area of the screen: `area` is a CSS selector of the element to light (the first one on screen). */
@@ -66,8 +66,10 @@ export function Tour({ phase, steps, doneKey, autoStart, onTab, onEnd, words }: 
   const at = mine ? Math.min(mine.at, steps.length - 1) : 0
   const step = mine ? steps[at] : undefined
   const [rect, setRect] = useState<Rect | null>(null)
-  const [vw, setVw] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const [vw, setVw] = useState(() => ({ w: window.innerWidth, h: window.innerHeight, floor: window.innerHeight }))
   const card = useRef<HTMLDivElement>(null)
+  // On a small screen the card docks at the foot: where its top is then, once it has been measured for a step.
+  const foot = useRef<{ key: string; top: number } | null>(null)
   const nextBtn = useRef<HTMLButtonElement>(null)
   const size = useCardSize(card, mine ? `${phase}:${at}` : '')
 
@@ -95,18 +97,26 @@ export function Tour({ phase, steps, doneKey, autoStart, onTab, onEnd, words }: 
   useLayoutEffect(() => {
     if (!step) { setRect(null); return }
     let raf = 0
-    let scrolled = false
+    let scrolled = false, zoned = false
     const measure = () => {
       const el = areaElement(step.area)
       if (el) {
         if (!scrolled) { scrolled = true; bringIntoView(el) }
+        // A card docked at the foot of a small screen: the area comes to the room above it, once the card has its size.
+        const f = foot.current
+        if (!zoned && f && f.key === step.area) {
+          zoned = true
+          const bar = document.querySelector<HTMLElement>('.topbar')
+          bringIntoZone(el, bar ? Math.max(0, Math.min(bar.getBoundingClientRect().bottom, window.innerHeight / 3)) : 0, f.top - GUIDE_EDGE - GUIDE_PAD)
+        }
         const r = el.getBoundingClientRect()
         // An area taller than the window is lit where it shows.
         const y = Math.max(r.top, 0), b = Math.min(r.bottom, window.innerHeight)
         const next = { x: r.left, y, w: r.width, h: Math.max(24, b - y) }
         setRect((p) => (p && Math.abs(p.x - next.x) < 0.5 && Math.abs(p.y - next.y) < 0.5 && Math.abs(p.w - next.w) < 0.5 && Math.abs(p.h - next.h) < 0.5 ? p : next))
       } else setRect(null)
-      setVw((p) => (p.w === window.innerWidth && p.h === window.innerHeight ? p : { w: window.innerWidth, h: window.innerHeight }))
+      const floor = guideFloor()
+      setVw((p) => (p.w === window.innerWidth && p.h === window.innerHeight && p.floor === floor ? p : { w: window.innerWidth, h: window.innerHeight, floor }))
       raf = requestAnimationFrame(measure)
     }
     raf = requestAnimationFrame(measure)
@@ -128,13 +138,15 @@ export function Tour({ phase, steps, doneKey, autoStart, onTab, onEnd, words }: 
 
   if (!mine || !step) return null
   const last = at === steps.length - 1
-  const { left, top, width } = placeCard(rect, vw, size, 'centre')
+  const place = placeCard(rect, vw, size, 'centre')
+  const { left, top, width } = place
+  foot.current = place.docked && size ? { key: step.area, top: vw.floor - size.h - GUIDE_EDGE } : null
 
   return (
     <div className="tour" aria-live="polite">
       <div className="tour-dim" onClick={(e) => e.stopPropagation()} />
       {rect && <div className="tour-light" style={{ left: rect.x - GUIDE_PAD, top: rect.y - GUIDE_PAD, width: rect.w + 2 * GUIDE_PAD, height: rect.h + 2 * GUIDE_PAD }} />}
-      <div ref={card} className="tour-card guide-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" style={{ left, top, width }}>
+      <div ref={card} className={`tour-card guide-card${place.docked ? ' docked' : ''}`} role="dialog" aria-modal="true" aria-labelledby="tour-title" style={{ left, top, width }}>
         <div className="tour-top">
           <span className="tour-label">{words.label}</span>
           <span className="tour-n">{words.stepOf(at + 1, steps.length)}</span>

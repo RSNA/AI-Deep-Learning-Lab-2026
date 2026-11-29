@@ -381,9 +381,9 @@ function Sessions({ token, open, signOut, manual, guide, slides }: { token: stri
 
   return (
     <main className="host-first">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div className="hosthead">
         <h1>{H.title}</h1>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="hosthead-btns">
           {pack?.guide && <button className="btn small text" onClick={guide} title={H.guideLine}>{H.guide}</button>}
           {!!pack?.slides && <button className="btn small text" onClick={slides} title={H.allSlidesLine}>{H.allSlides}</button>}
           <button className="btn small text" onClick={manual}>{H.manual}</button>

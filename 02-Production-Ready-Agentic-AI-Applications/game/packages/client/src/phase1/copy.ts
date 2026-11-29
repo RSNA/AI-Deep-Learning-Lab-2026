@@ -57,6 +57,8 @@ export const P1 = {
   baseline: 'What the practice already knows',
   wallEmpty: 'Start an investigation in the list on the left, or click a person with a ! in the reading room. Its insight lands here as a card.',
   wallEmptyPhone: 'Start an investigation in the Investigations tab. Its insight lands here as a card.',
+  plotEnded: 'This investigation has finished. You can read the whole card under Evidence.',
+  readCard: 'Read the whole card',
   newTag: 'New',
   sample: (n: number) => `Sample: ${n.toLocaleString('en-US')}`,
   cardOf: (i: number, n: number) => `Card ${i} of ${n}`,

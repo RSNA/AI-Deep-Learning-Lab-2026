@@ -310,6 +310,10 @@ button.ahbtn { cursor: pointer; }
 .agentrow, .agentrow .agentbody { color: var(--ink); }
 /* An interview that has ended keeps its words until the player acts (section 10.4). */
 .ilines.ended { border-top: 2px dashed var(--soft); padding-top: 6px; }
+/* The plot of an investigation that has just ended, in its own row on a phone (phase1/Plot.tsx). */
+.ilines.iplot { grid-column: 1 / -1; gap: 6px; }
+.iplot .iplot-h { font-size: 14.5px; font-weight: 800; line-height: 1.25; }
+.iplot .cap { font-size: 12px; font-weight: 800; color: var(--muted); }
 .iend { font-size: 13px; font-weight: 800; color: var(--good); }
 .iend-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .iend-btns .btn { flex: 1 1 0; }
