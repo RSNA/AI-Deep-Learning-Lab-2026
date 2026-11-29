@@ -698,3 +698,35 @@ input.field.bad { border-color: var(--bad); }
   .modes { height: auto; min-height: 52px; }
   .modes button { padding: 4px 6px; line-height: 1.15; }
 }
+
+/* On a touch screen the console is a long page, so Back and Next stay at the foot of the screen
+   while the facilitator scrolls to the players or to the projector. A laptop keeps them in the
+   stage panel. They sit under every window (the scrim is at 50). */
+@media (pointer: coarse) and (max-width: 1200px) {
+  .console { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .stagectl::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(82px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 3px solid var(--line); z-index: 40; }
+  .stagectl .ctl.nav-back, .stagectl .ctl.nav-next { position: fixed; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); height: 68px; z-index: 41; }
+  .stagectl .ctl.nav-back { left: 10px; width: calc(34% - 15px); }
+  .stagectl .ctl.nav-next { right: 10px; width: calc(66% - 15px); }
+  .stagectl .ctl.nav-back .hint { display: none; }
+  .stagectl .ctl.nav-next .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* A narrow phone: the line under Next takes two lines, so that the way to skip slides stays in reach. */
+@media (pointer: coarse) and (max-width: 599px) {
+  .console { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+  .stagectl::before { height: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  .stagectl .ctl.nav-back, .stagectl .ctl.nav-next { height: 84px; }
+  .stagectl .ctl.nav-next .hint { white-space: normal; }
+}
+/* A narrow screen: Pause and End now share a row, and the three buttons that add time have a row of their own. */
+@media (max-width: 599px) {
+  .stagectl .ctl { grid-column: span 3; }
+  .stagectl .ctl.nav-back { grid-column: span 2; }
+  .stagectl .ctl.nav-next { grid-column: span 4; }
+  .stagectl .ctl.addtime { grid-column: span 6; order: 5; }
+}
+/* Safari on a phone zooms in on a field whose text is smaller than 16 px, and stays zoomed. This
+   stands last, after every rule that sets the size of a field. */
+@media (pointer: coarse) {
+  input, select, textarea, .field, select.field.slim, input.field.slim { font-size: 16px !important; }
+}

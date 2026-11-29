@@ -973,7 +973,7 @@ function Console({ token, name, code, back, manual, guide, slides }: { token: st
                     : <button className="btn sun" onClick={() => cmd('resume')}>{H.resume}</button>}
                   <div className="hint">{H.stageLines.pause}</div>
                 </div>
-                <div className="ctl">
+                <div className="ctl addtime">
                   <div className="ctl-row">
                     <button className="btn" onClick={() => cmd('extend', { seconds: 30 })} disabled={!hv.timed}>+30 s</button>
                     <button className="btn" onClick={() => cmd('extend', { seconds: 60 })} disabled={!hv.timed}>+60 s</button>
