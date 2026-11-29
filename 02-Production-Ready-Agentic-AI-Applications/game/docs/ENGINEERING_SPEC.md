@@ -946,7 +946,18 @@ length from `run_of_show` for the rest. When a play stage ends, the engine submi
 player has, computes every score of that phase, the leaderboard and the room statistics, and
 moves to the reveal.
 
-Host commands: `next`, `pause`, `resume`, `extend` (30, 60 or 300 seconds, added to the current timed
+**The big Back and Next of the console** send `step {delta, stage, slide, skip?}`, where `stage`
+and `slide` are what the console showed when the button was pressed. While the projector shows
+the slides and the section of the stage has a later slide, `delta` 1 shows the next slide. On
+the last slide it does what `next` does, and it brings the projector back to `auto` when the
+next stage has slides. `delta` -1 goes back one slide and never before the first slide of the
+section. A `step` whose `stage` is not the stage of the session does nothing, and neither does
+a step from the last slide whose `slide` is not that slide, so a second press that was meant for
+the screen before cannot skip the slides or start a phase. `skip` leaves the slides that are
+left. In a timed stage `step` walks the whole deck in both directions and never moves the
+stage. A single-player game keeps `solo.next` and `solo.slide`.
+
+Host commands: `next`, `step`, `pause`, `resume`, `extend` (30, 60 or 300 seconds, added to the current timed
 stage; in `maintaining.year` every whole round of added time ends with one more report, section 6.7), `end_now`, `rename_player`,
 `remove_player`, `reset_stage`, `restart_game` and `close`. Pause and resume act on the clock,
 not on the engine. The commands of the projector and the deck are in section 6.13. Only the
@@ -1961,8 +1972,8 @@ they were, and a pinned projector is left alone.
 
 | Command | Refused when | Effect |
 | --- | --- | --- |
-| `screen_scene {scene, mirror?}` | `play` before any phase has opened, and `winners` before any phase is scored (`no_scores_yet`). `slides` in a pack without a deck (`no_deck`). `mirror` true with a scene other than `slides`, or in a play stage (`not_during_play`). `spotlight` with nobody in the spotlight (`unknown_player`) | Sets the scene. The mirror is on only when the scene is `slides` and `mirror` is true |
-| `screen_mirror {mirror}` | Turning it on in a play stage, or while the projector does not show the slides (`not_during_play`) | Sets the mirror |
+| `screen_scene {scene, mirror?}` | `play` before any phase has opened, and `winners` before any phase is scored (`no_scores_yet`). `slides` in a pack without a deck (`no_deck`). `mirror` true with a scene other than `slides`, or in a play stage whose clock runs (`not_during_play`). `spotlight` with nobody in the spotlight (`unknown_player`) | Sets the scene. The mirror is on only when the scene is `slides` and `mirror` is true |
+| `screen_mirror {mirror}` | Turning it on in a play stage whose clock runs, or while the projector does not show the slides (`not_during_play`) | Sets the mirror |
 | `slide {delta}` | The pack has no deck (`no_deck`) | Moves the position by `delta`, which is 1 or -1. It stops at the first and at the last slide |
 | `slide_to {index}` | The pack has no deck (`no_deck`). The index is past the last slide (`unknown_id`) | Moves the position there. The console uses it to jump to the first slide of a section |
 | `screen_theme {theme}`, `spotlight {playerId}` | Never | As their names say |
@@ -1975,8 +1986,13 @@ next slide before showing it.
 carries the current slide, and the player's screen shows it in place of the game (section
 10.9). The rules are few.
 
-- In a play stage the mirror is always off. A host may still put the slides on the projector
-  during a phase, and no player's screen is touched.
+- In a play stage the mirror needs the pause. While the clock runs, a host may put the slides
+  on the projector and no player's screen is touched. While the game is paused the console asks
+  whether the players' screens should follow, and from a running phase it offers to pause and
+  show the slides on every screen with one press. The server adds `paused` to `screen_scene` and
+  `screen_mirror` from its own clock (a console cannot set it), so the log replays what was
+  allowed. Such a mirror is `held`: `resume` ends it by sending the projector back to `auto`,
+  and so does the end of the stage.
 - When `auto` brings the slides up at the entry into a slide stage, the mirror turns on. The
   host can turn it off with `screen_mirror`.
 - When the host pins the slides outside a play stage, the console asks first whether the
@@ -2435,7 +2451,7 @@ so most of these sentences are rarely seen.
 | `code_invalid` | A new session | "A link name needs 4 to 8 letters or digits." |
 | `no_scores_yet` | Leaderboard or Winners on the projector too early | "There are no scores yet. The leaderboard opens with Phase 1, and the winners after the first phase is scored." |
 | `no_deck` | Slides in a pack without a deck | "This content has no slides." |
-| `not_during_play` | The mirror during a phase | "Players' screens stay on the game while a phase is running." |
+| `not_during_play` | The mirror during a phase that is not paused | "Players' screens stay on the game while a phase is running. Pause the phase first." |
 | `confirm_mismatch` | Reset or end with the wrong code typed | "That is not the session code. Type it exactly to confirm." |
 | `pause_first` | A change of the game speed while the clock runs | "Pause the game first, then change the speed." |
 | `code_taken` | A new session | "Another session already uses that link name. Pick another one." |
