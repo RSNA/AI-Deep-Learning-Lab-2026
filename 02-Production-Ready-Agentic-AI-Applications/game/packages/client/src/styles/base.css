@@ -424,7 +424,11 @@ input.field.bad { border-color: var(--bad); }
 .sessbar .chip.watch { background: var(--sun); color: var(--on); border-color: #1d2140; }
 .lostctl { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 16px; background: var(--bad-bg); color: var(--bad); border-bottom: 3px solid var(--line); font-weight: 800; }
 /* As many controls side by side as fit at their full words: a narrow console stacks them and cuts nothing. */
-.stagectl { flex: 1 1 540px; max-width: 800px; min-width: 0; margin-left: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: start; }
+/* Two rows: Back and Next, which move the room, and under them the clock of the phase. */
+.stagectl { flex: 1 1 540px; max-width: 800px; min-width: 0; margin-left: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; align-items: start; }
+.stagectl .ctl { grid-column: span 2; }
+.stagectl .ctl.nav-next { grid-column: span 4; }
+.stagectl .hintlink { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--ink); text-decoration: underline; cursor: pointer; }
 /* One row of controls, one size (section 10.1). Colour marks the main action, never height. */
 .stagectl .btn { width: 100%; min-height: 44px; font-size: 20px; padding: 2px 8px; box-shadow: 3px 3px 0 var(--shade); white-space: normal; text-align: center; }
 .stagectl .ctl-row { flex-wrap: nowrap; gap: 6px; }

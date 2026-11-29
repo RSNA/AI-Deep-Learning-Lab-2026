@@ -377,7 +377,7 @@ test('a game that starts again and ends: a dialog keeps its field, the players f
   const next = page.getByRole('button', { name: /^Next:/ })
   await next.click()
   // Short of time, the facilitator leaves the opening slides out, and the console asks first.
-  await page.getByRole('button', { name: 'Skip the slides that are left' }).click()
+  await page.getByRole('button', { name: 'Skip the slides that are left.' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, go on to Phase 1' }).click()
   await pp.getByRole('button', { name: 'Start investigating' }).click()
   await pp.getByRole('button', { name: 'End tour' }).click()

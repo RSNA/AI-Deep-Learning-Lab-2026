@@ -953,16 +953,19 @@ function Console({ token, name, code, back, manual, guide, slides }: { token: st
                 <div style={{ textAlign: 'center' }}><div className="num good" style={{ fontSize: 32 }}>{hv.counts.connected}</div><div className="hint">{H.online}</div></div>
               </div>
               {!hv.closed && <div className="stagectl">
-                <div className="ctl">
+                {/* Two rows: Back and Next move the room, and under them the clock of the phase. */}
+                <div className="ctl nav-back">
                   <button className="btn" onClick={() => step(-1)} disabled={!slideBehind}>{H.backSlide}</button>
                   <div className="hint">{slideBehind ? H.stageLines.back : H.stageLines.backOff}</div>
                 </div>
-                <div className="ctl">
+                <div className="ctl nav-next">
                   <button className="btn go" onClick={() => step(1)} disabled={!slideAhead && (hv.timed || !hv.next)}>
                     {slideAhead ? H.nextSlide : hv.timed ? H.endsByItself : hv.next ? H.nextStage(nextTitle) : H.done}
                   </button>
-                  <div className="hint">{slideAhead ? (hv.timed ? H.stageLines.slidesPaused : H.stageLines.slidesLeft(slidesLeft, nextTitle)) : H.stageLines.next}</div>
-                  {slideAhead && !hv.timed && hv.next && <button className="linkbtn" onClick={skipSlides}>{H.skipSlides}</button>}
+                  <div className="hint">
+                    {slideAhead ? (hv.timed ? H.stageLines.slidesPaused : H.stageLines.slidesLeft(slidesLeft, nextTitle)) : hv.timed ? H.stageLines.timed : H.stageLines.next}
+                    {slideAhead && !hv.timed && hv.next && <> <button type="button" className="hintlink" onClick={skipSlides}>{H.skipSlides}</button></>}
+                  </div>
                 </div>
                 <div className="ctl">
                   {hv.clock.running

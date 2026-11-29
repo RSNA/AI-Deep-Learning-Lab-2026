@@ -64,7 +64,7 @@ export function Bandwidth({ total, free, economy = false }: { total: number; fre
         <Blocks n={total} held={total - free} flash={flash} />
         <span className="bwf">{P1.freeOf(free, total)}</span>
       </div>
-      <div className="bwline">{P1.bwLine}{economy && <> {P1.economyLine2}</>}</div>
+      <div className="bwline"><u>{P1.bwStrong}</u> {P1.bwLine}{economy && <> {P1.economyLine2}</>}</div>
     </div>
   )
 }
