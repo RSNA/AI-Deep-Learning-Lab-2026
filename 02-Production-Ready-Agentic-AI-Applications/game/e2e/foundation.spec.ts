@@ -106,6 +106,26 @@ test('the host drives every stage and the big screen follows', async ({ page, br
   await pp.setViewportSize({ width: 700, height: 900 })
   await expect.poll(async () => { const b = (await pp.locator('.pslide .sl-thumb').boundingBox())!; return Math.abs(b.width / b.height - 1920 / 820) < 0.02 && b.width <= 700 }).toBe(true)
   await pp.setViewportSize(vp)
+  // The green button walks the slides of the stage first, and Back beside it goes one slide back.
+  // It names the next stage, and leads to it, only on the last slide.
+  const ctl = page.locator('.stagectl')
+  const nextSlide = ctl.getByRole('button', { name: 'Next slide →' })
+  const backSlide = ctl.getByRole('button', { name: '← Back' })
+  const count = page.locator('.slidenav .slidecount')
+  const usable = async (l: typeof next) => { try { return (await l.count()) === 1 && (await l.isEnabled()) } catch { return false } }
+  await expect(next).toHaveCount(0)
+  await expect(backSlide).toBeDisabled()
+  await nextSlide.click({ force: true })
+  await expect(count).toHaveText('Slide 2 of 10')
+  await backSlide.click({ force: true })
+  await expect(count).toHaveText('Slide 1 of 10')
+  for (let i = 0; i < 20 && !(await usable(next)); i++) {
+    const c = await count.textContent()
+    await nextSlide.click({ force: true })
+    await expect(count).not.toHaveText(c ?? '')
+    await expect.poll(async () => (await usable(next)) || (await usable(nextSlide))).toBe(true)
+  }
+  await expect(next).toHaveText('Next: Phase 1')
   await next.click()
   await expect(screen.getByText('Phase 1 of 3 · Planning')).toBeVisible()
   await expect(pp.getByRole('button', { name: 'Start investigating' })).toBeVisible()
@@ -118,16 +138,24 @@ test('the host drives every stage and the big screen follows', async ({ page, br
   await page.getByRole('button', { name: 'End now' }).click()
   await expect(pp.getByText('The corrected assessment')).toBeVisible()
   const stageTitle = page.getByText('Now on stage').locator('xpath=following-sibling::*[1]')
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 60; i++) {
     const before = await stageTitle.textContent()
     if (before === 'Winners') break
     const end = page.getByRole('button', { name: 'End now', exact: true })
-    const usable = async (l: typeof end) => { try { return (await l.count()) === 1 && (await l.isEnabled()) } catch { return false } }
-    await expect.poll(async () => (await usable(end)) || (await usable(next)), { timeout: 10_000 }).toBe(true)
+    await expect.poll(async () => (await usable(end)) || (await usable(next)) || (await usable(nextSlide)), { timeout: 10_000 }).toBe(true)
+    if (await usable(nextSlide)) {
+      const c = await count.textContent()
+      await nextSlide.click({ force: true })
+      await expect(count).not.toHaveText(c ?? '')
+      // A console may send twenty commands in five seconds, and this walk would send more.
+      await page.waitForTimeout(300)
+      continue
+    }
     const btn = (await usable(end)) ? end : next
     // The pressed state moves the button 2 px, which Playwright reads as unstable. One click is enough.
     await btn.click({ force: true })
     await expect(stageTitle).not.toHaveText(before ?? '')
+    await page.waitForTimeout(300)
   }
   await expect(screen.getByText('The winners')).toBeVisible()
   await expect(pp.getByText('Thank you for playing')).toBeVisible()

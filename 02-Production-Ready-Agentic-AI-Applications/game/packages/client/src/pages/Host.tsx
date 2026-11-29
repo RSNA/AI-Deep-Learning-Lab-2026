@@ -573,8 +573,17 @@ function Projector({ hv, clock, cmd, refusals, ask, token, code, canAct }: {
     if (r.ok) window.open(r.data.path, `lab02-screen-${code}`)
   }
   const showSlides = () => {
-    if (playing) {
-      ask({ title: H.slidesDuringTitle, text: H.slidesDuring(phaseName), options: [{ label: H.showSlides, tone: 'go', run: () => void cmd('screen_scene', { scene: 'slides' }, 'scene') }] })
+    if (playing && hv.clock.running) {
+      // A running phase keeps the players' screens. One press pauses it and puts the slides on every screen.
+      ask({ title: H.slidesDuringTitle, text: H.slidesDuring(phaseName), options: [
+        { label: H.pauseAndShow, tone: 'go', run: () => void cmd('pause', {}, 'scene').then((r) => (r?.ok ? cmd('screen_scene', { scene: 'slides', mirror: true }, 'scene') : null)) },
+        { label: H.slidesProjectorOnly, run: () => void cmd('screen_scene', { scene: 'slides', mirror: false }, 'scene') },
+      ] })
+    } else if (playing) {
+      ask({ title: H.slidesDuringTitle, text: H.slidesPaused(phaseName), options: [
+        { label: H.slidesEveryone, tone: 'go', run: () => void cmd('screen_scene', { scene: 'slides', mirror: true }, 'scene') },
+        { label: H.slidesProjectorOnly, run: () => void cmd('screen_scene', { scene: 'slides', mirror: false }, 'scene') },
+      ] })
     } else {
       ask({ title: H.slidesMirrorTitle, text: H.slidesMirror, options: [
         { label: H.slidesEveryone, tone: 'go', run: () => void cmd('screen_scene', { scene: 'slides', mirror: true }, 'scene') },
@@ -633,7 +642,7 @@ function Projector({ hv, clock, cmd, refusals, ask, token, code, canAct }: {
   const pinned = sc.scene !== 'auto'
   const pinnedLabel = scenes.find((x) => x.id === sc.scene)?.label ?? H.spotlightScene
   const section = deck.sections.find((s) => sc.slide >= s.start && sc.slide < s.start + s.count)
-  const mirrorOff = playing ? H.mirrorOffPlay : sc.shown !== 'slides' ? H.mirrorOffHidden : null
+  const mirrorOff = playing && hv.clock.running ? H.mirrorOffPlay : sc.shown !== 'slides' ? H.mirrorOffHidden : null
   // The preview is as wide as the panel allows, up to 640 px, and keeps the projector's 16 to 9.
   const box = useRef<HTMLDivElement>(null)
   const [pw, setPw] = useState(344)
@@ -690,7 +699,7 @@ function Projector({ hv, clock, cmd, refusals, ask, token, code, canAct }: {
             <button className="btn small" onClick={() => cmd('screen_scene', { scene: 'auto' }, 'scene')}>{H.backToFollow}</button>
           </div>
         )}
-        {sc.mirror && <div className="mirrored" role="status">{H.mirrored}</div>}
+        {sc.mirror && <div className="mirrored" role="status">{playing ? H.mirroredPaused : H.mirrored}</div>}
 
         <div className="pgroups">
         <div className="group">
@@ -871,6 +880,18 @@ function Console({ token, name, code, back, manual, guide, slides }: { token: st
   const take = () => { if (ctl.state === 'free') void cmd('take_control', {}, 'take'); else { setTakePass(''); setTakeErr(null); setTakeOpen(true) } }
   const look = (id: string) => { setSpect({ id, view: null }); void cmd('spectate', { playerId: id }, `row:${id}`) }
   const openKey = async () => ref.set('key', await openPrivatePage(token, 'key'))
+  // The big Back and Next walk the slides of the stage first. Next moves the game on only after
+  // the last of them. In a paused phase they walk the whole deck and never move the game.
+  const sec = hv.deck.sections.find((x) => x.stage === t) ?? null
+  const onSlides = hv.deck.count > 0 && hv.screen.shown === 'slides'
+  const firstSlide = hv.timed ? 0 : sec ? sec.start : hv.deck.count
+  const lastSlide = hv.timed ? hv.deck.count - 1 : sec ? sec.start + sec.count - 1 : -1
+  const slideAhead = onSlides && hv.screen.slide < lastSlide
+  const slideBehind = onSlides && hv.screen.slide > firstSlide
+  const slidesLeft = lastSlide - hv.screen.slide
+  const step = (delta: 1 | -1, skip = false) => cmd('step', { delta, stage: t, slide: hv.screen.slide, ...(skip ? { skip: true } : {}) })
+  const nextTitle = hv.next ? STAGE_TITLE[hv.next] : ''
+  const skipSlides = () => setAskSheet({ title: H.skipTitle, text: H.skipText(slidesLeft, nextTitle), options: [{ label: H.skipGo(nextTitle), tone: 'danger', run: () => void step(1, true) }] })
 
   return (
     <div className={`hostwrap${manualOpen ? ' with-manual' : ''}`}>
@@ -933,10 +954,15 @@ function Console({ token, name, code, back, manual, guide, slides }: { token: st
               </div>
               {!hv.closed && <div className="stagectl">
                 <div className="ctl">
-                  <button className="btn go" onClick={() => cmd('next')} disabled={hv.timed || !hv.next}>
-                    {hv.timed ? H.endsByItself : hv.next ? H.nextStage(STAGE_TITLE[hv.next]) : H.done}
+                  <button className="btn" onClick={() => step(-1)} disabled={!slideBehind}>{H.backSlide}</button>
+                  <div className="hint">{slideBehind ? H.stageLines.back : H.stageLines.backOff}</div>
+                </div>
+                <div className="ctl">
+                  <button className="btn go" onClick={() => step(1)} disabled={!slideAhead && (hv.timed || !hv.next)}>
+                    {slideAhead ? H.nextSlide : hv.timed ? H.endsByItself : hv.next ? H.nextStage(nextTitle) : H.done}
                   </button>
-                  <div className="hint">{H.stageLines.next}</div>
+                  <div className="hint">{slideAhead ? (hv.timed ? H.stageLines.slidesPaused : H.stageLines.slidesLeft(slidesLeft, nextTitle)) : H.stageLines.next}</div>
+                  {slideAhead && !hv.timed && hv.next && <button className="linkbtn" onClick={skipSlides}>{H.skipSlides}</button>}
                 </div>
                 <div className="ctl">
                   {hv.clock.running

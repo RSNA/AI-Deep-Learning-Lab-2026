@@ -13,7 +13,7 @@ import { GUIDE_PAD, placeCard, useCardSize } from './guideCard.ts'
 import { Sheet } from './ui.tsx'
 
 /** One area of the screen: `area` is a CSS selector of the element to light (the first one on screen). */
-export type TourStep = { area: string; title: string; text: string; tab?: string }
+export type TourStep = { area: string; title: string; text: string; tab?: string; /** One more sentence, set apart and underlined. */ strong?: string }
 
 type TourState = {
   open: { phase: PhaseId; at: number } | null
@@ -141,6 +141,7 @@ export function Tour({ phase, steps, doneKey, autoStart, onTab, onEnd, words }: 
         </div>
         <h3 id="tour-title">{step.title}</h3>
         <p>{step.text}</p>
+        {step.strong && <p className="tour-strong">{step.strong}</p>}
         {at === 0 && <p className="tour-clock">{words.clock}</p>}
         <div className="tour-btns">
           {at > 0 && <button type="button" className="btn small" onClick={() => go(at - 1)}>{words.back}</button>}
@@ -166,7 +167,7 @@ export function HelpSheet({ phase, title, steps, intro, children, tourLabel, mor
     <Sheet title={title} head="lav" onClose={close} wide>
       {intro && <p className="help-intro">{intro}</p>}
       <ol className="help-list">
-        {steps.map((s) => <li key={s.area}><b>{s.title}.</b> {s.text}</li>)}
+        {steps.map((s) => <li key={s.area}><b>{s.title}.</b> {s.text}{s.strong && <> <u>{s.strong}</u></>}</li>)}
       </ol>
       {children}
       <div className="sheet-actions">

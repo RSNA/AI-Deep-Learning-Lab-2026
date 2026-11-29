@@ -576,6 +576,7 @@ input.field.bad { border-color: var(--bad); }
 .guide-card .tour-label::before { content: '?'; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: 7px; border: 2px solid var(--on); border-radius: 50%; font-size: 11px; line-height: 1; }
 .tour-card h3 { margin: 0; font-family: var(--face); font-weight: 400; font-size: 24px; line-height: 1.05; }
 .tour-card p { margin: 0; font-size: 15.5px; line-height: 1.4; }
+.tour-card .tour-strong { font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .tour-card .tour-clock { font-size: 14px; color: var(--muted); font-weight: 700; }
 .tour-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .tour-btns { display: flex; gap: 8px; align-items: center; margin-top: 2px; }

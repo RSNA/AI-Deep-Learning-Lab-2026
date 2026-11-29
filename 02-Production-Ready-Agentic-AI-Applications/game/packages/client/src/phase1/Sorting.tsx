@@ -1,5 +1,5 @@
 // Your assessment (engineering spec, section 10.4): one column with five sections. Unsorted holds
-// every problem at the start, then the four classes from the most automation to none, the order
+// every problem at the start, then the four classes from no problem to the most automation, the order
 // of the line that states the task. Each problem card has the four class buttons; a press moves the card into that section,
 // where it settles in place. A sorted card is compact and opens on a click. A press on a full
 // class asks which of its problems goes back to Unsorted. The keys 1 to 4 pick a class and 0

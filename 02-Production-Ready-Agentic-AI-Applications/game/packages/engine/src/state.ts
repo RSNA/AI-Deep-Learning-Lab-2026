@@ -229,7 +229,8 @@ export type ScreenState = {
   spotlight: PlayerId | null
   filter: string | null
   phase?: PhaseId | null            // the leaderboard shows one phase, by health system
-  mirror?: boolean                  // the slides are on every player's screen too (outside play only)
+  mirror?: boolean                  // the slides are on every player's screen too
+  held?: boolean                    // the mirror was set in a paused phase, and ends when the phase runs again
 }
 
 export type SessionState = {

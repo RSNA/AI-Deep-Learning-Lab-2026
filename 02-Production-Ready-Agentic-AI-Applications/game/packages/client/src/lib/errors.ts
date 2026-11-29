@@ -39,7 +39,7 @@ const SOCKET: Record<ErrorCode, string> = {
   passcode_short: 'A passcode has four characters or more.',
   no_scores_yet: 'There are no scores yet. The leaderboard opens with Phase 1, and the winners after the first phase is scored.',
   no_deck: 'This content has no slides.',
-  not_during_play: "Players' screens stay on the game while a phase is running.",
+  not_during_play: "Players' screens stay on the game while a phase is running. Pause the phase first.",
   confirm_mismatch: 'That is not the session code. Type it exactly to confirm.',
   pause_first: 'Pause the game first, then change the speed.',
   not_solo: 'Only the facilitator moves this game on.',

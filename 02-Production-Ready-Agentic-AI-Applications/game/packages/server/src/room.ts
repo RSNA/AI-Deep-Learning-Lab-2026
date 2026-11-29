@@ -731,6 +731,9 @@ export class Room {
         if (this.clock.running || this.state.closed) return ack({ ok: false, error: 'wrong_stage' })
         this.setClock(true)
         db.logEvent(this.code, 'resume', this.now(), config.wallNow(), {})
+        // Slides that were put on every screen in the paused phase end with the pause: the
+        // projector follows the game again, and so does every player's screen.
+        if (this.state.screen.held) { type = 'screen_scene'; payload = { scene: 'auto' }; break }
         return ack({ ok: true })
       case 'set_scale': {
         const scale = Number(p.scale)
@@ -754,6 +757,9 @@ export class Room {
       }
     }
     if (!ENGINE_HOST_COMMANDS.has(type)) return ack({ ok: false, error: 'bad_message' })
+    // Whether the game is paused is known to the clock of the server only. It goes into the
+    // command, and so into the log, so that a restore replays what was allowed.
+    if (type === 'screen_scene' || type === 'screen_mirror') payload = { ...(payload as Record<string, unknown> | null ?? {}), paused: !this.clock.running }
     const now = this.now()
     this.handle(advance(this.state, pack, now))
     const res = apply(this.state, pack, { actor: 'host', type, payload }, now)

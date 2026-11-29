@@ -757,3 +757,32 @@ describe('host consoles', () => {
     expect(srv.app.db.session('OLD1')).toBeUndefined()
   })
 })
+
+describe('slides on every screen in a paused phase', () => {
+  it('a console can show them only after the pause, and Resume returns every screen to the game', async () => {
+    const srv = await server()
+    cleanups.push(srv.cleanup)
+    const code = session(srv)
+    const token = await hostToken(srv.url)
+    const host = hostConn(srv.ws, token, code)
+    cleanups.push(() => host.close())
+    await until(() => host.status === 'open', 5000, 'host')
+    const bot = await joinBot(srv, code, 'Practice One')
+    cleanups.push(() => bot.conn.close())
+    const room = srv.app.manager.get(code)!
+    expect((await host.command('step', { delta: 1, stage: 'lobby', slide: 0 })).ok).toBe(true)
+    expect((await host.command('step', { delta: 1, stage: 'intro', slide: room.state.screen.slide, skip: true })).ok).toBe(true)
+    expect(room.state.stage).toBe('planning.play')
+    // A console cannot claim the pause: the server reads it from its own clock.
+    expect(await host.command('screen_scene', { scene: 'slides', mirror: true, paused: true })).toMatchObject({ ok: false, error: 'not_during_play' })
+    expect((await host.command('pause')).ok).toBe(true)
+    expect((await host.command('screen_scene', { scene: 'slides', mirror: true })).ok).toBe(true)
+    const slideOf = () => (bot.view as { slide?: unknown } | null)?.slide ?? null
+    await until(() => slideOf() !== null, 5000, 'the slide on the player screen')
+    expect((await host.command('resume')).ok).toBe(true)
+    await until(() => slideOf() === null, 5000, 'the game back on the player screen')
+    expect(room.state.screen.scene).toBe('auto')
+    expect(room.state.screen.mirror).toBe(false)
+    expect(room.state.stage).toBe('planning.play')
+  })
+})

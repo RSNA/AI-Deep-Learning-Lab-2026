@@ -97,13 +97,13 @@ export function isFull(layout: Layout, cls: string): boolean {
 }
 
 /**
- * The classes as the player reads them (section 10.4): from the most automation at the top to
- * "not a problem" at the bottom, the ladder as people picture it. The pack lists them the other
- * way, from none to the most, which is the order the scoring counts steps in. Each class keeps
- * the color of its place on the ladder.
+ * The classes as the player reads them (section 10.4): from "not a problem" through no AI and
+ * one model to an agentic system, from the least automation to the most (Pouria, 2026-11-28).
+ * It is the order of the pack, which is also the order the scoring counts steps in. Each class
+ * keeps the color of its place on the ladder.
  */
 export function shownClasses(classes: PlanningClass[]): { c: PlanningClass; tone: number }[] {
-  return classes.map((c, tone) => ({ c, tone })).reverse()
+  return classes.map((c, tone) => ({ c, tone }))
 }
 
 /**
