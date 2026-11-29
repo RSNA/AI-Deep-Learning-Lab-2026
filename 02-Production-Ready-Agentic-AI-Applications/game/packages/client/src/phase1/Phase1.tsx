@@ -13,6 +13,7 @@ import { store } from '../lib/storage.ts'
 import { P1 } from './copy.ts'
 import { METHOD_CLASS } from './Cards.tsx'
 import { Investigations } from './Rail.tsx'
+import { plotsSeen } from './Plot.tsx'
 import { Reveal } from './Reveal.tsx'
 import { Assessment } from './Sorting.tsx'
 import { useBoard } from './useBoard.ts'
@@ -124,6 +125,10 @@ function PlanningPlay({ w, content }: { w: Welcome; content: PlanningContent }) 
     if (pv.tiles.length > seenTiles.current && phone && tab !== 'evidence') setEvidenceBadge((n) => n + pv.tiles.length - seenTiles.current)
     seenTiles.current = pv.tiles.length
   }, [pv.tiles.length, phone, tab])
+
+  // A plot that an investigation showed in its own row is not shown there again once the player has been to the evidence.
+  const plotKey = usePlayer((s) => `${s.view!.me.id}-${s.view!.run}`)
+  useEffect(() => { if (phone && tab === 'evidence') plotsSeen(plotKey, pv) }, [phone, tab, plotKey, pv])
 
   const closeBrief = () => { store.setFlag(briefFlag); setBriefOpen(false) }
   const showCard = (inv: string) => { setFocusCard({ key: inv, n: Date.now() }); if (phone) setTab('evidence') }

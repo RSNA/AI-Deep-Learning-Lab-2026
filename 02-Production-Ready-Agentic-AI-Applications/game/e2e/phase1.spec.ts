@@ -198,6 +198,35 @@ test('the phone: three tabs, the same assessment, a full class, the evidence and
   s.close()
 })
 
+test('the phone: an investigation with a chart shows the chart in its own row when it ends, with the way to the whole card', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only')
+  const s = await setup(page, 'E2E plot phone')
+  await s.host('set_scale', { scale: 6 })
+  await joinPicked(page, s.code, 'Plot Phone', /Riverbend/)
+  await s.host('next'); await s.host('next')
+  await page.getByRole('button', { name: 'Start investigating' }).tap()
+  await page.getByRole('button', { name: 'End tour' }).tap()
+  await page.locator('.ptabs button', { hasText: 'Investigations' }).tap()
+  const row = page.locator('.irow', { hasText: 'Pull the desk queue by weekday' })
+  await row.getByRole('button', { name: 'Start' }).tap()
+  // The evidence is behind another tab on a phone, so the chart comes to the player.
+  const plot = row.locator('[data-plot]')
+  await expect(plot).toBeVisible({ timeout: 15_000 })
+  await expect(plot).toContainText('Desk wait by weekday')
+  await expect(plot.locator('svg[role="img"]')).toBeVisible()
+  await expect(plot).toContainText('This investigation has finished. You can read the whole card under Evidence.')
+  await noOverflow(page)
+  await noErrorNames(page)
+  // The whole card is one tap away, and the chart does not come back in the list afterwards.
+  await plot.getByRole('button', { name: 'Read the whole card' }).tap()
+  await expect(page.locator('.ptabs button', { hasText: 'Evidence' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-card="rb-look-queue"]')).toBeVisible()
+  await page.locator('.ptabs button', { hasText: 'Investigations' }).tap()
+  await expect(row.getByRole('button', { name: /Done/ })).toBeVisible()
+  await expect(row.locator('[data-plot]')).toHaveCount(0)
+  s.close()
+})
+
 test('the lobby: the people in a list, pixel portraits, a click that makes a person speak', async ({ page }, info) => {
   const s = await setup(page, 'E2E lobby')
   await joinPicked(page, s.code, 'Lobby Tester', /Riverbend/)

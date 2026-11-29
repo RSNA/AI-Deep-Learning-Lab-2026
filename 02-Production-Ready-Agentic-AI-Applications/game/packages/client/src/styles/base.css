@@ -14,6 +14,15 @@ body {
 @media (max-width: 767px) { body { font-size: 16px; } }
 button, input, select { font: inherit; color: inherit; }
 button, a, input, select, [role='button'] { touch-action: manipulation; }
+/* A phone's browser zooms in on a quick second tap, and the page then stays larger than the screen
+   until the player pinches it back: no part of the game takes a double tap, so none zooms. Pinching
+   still works. */
+html { touch-action: manipulation; }
+/* Safari on a phone zooms in on a field whose text is smaller than 16 px, and stays zoomed. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  select.field.slim, input.field.slim { font-size: 16px; }
+}
 img.px, canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .face { font-family: var(--face); font-weight: 400; letter-spacing: 0.2px; }
 .num { font-family: var(--face); font-variant-numeric: tabular-nums; }
@@ -187,6 +196,13 @@ input.field.bad { border-color: var(--bad); }
   padding: 0 12px; min-width: 96px; text-align: center; border: 3px solid #1d2140; background: var(--sun); color: #1d2140;
   font-family: var(--face); font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums;
 }
+/* The clock is one line, also with the sign of a pause before it. A small phone sets it smaller, so that the bar keeps one row. */
+.countdown { white-space: nowrap; }
+@media (max-width: 479px) {
+  .topbar:not(.sessbar) .countdown { font-size: 26px; min-width: 0; padding: 0 7px; line-height: 1.3; }
+  .topbar:not(.sessbar) .right { gap: 6px; }
+  .topbar:not(.sessbar) .rankbtn { padding: 0 7px; }
+}
 .countdown.warn { background: #ff9a3c; }
 .countdown.late { background: #ff8a80; }
 .countdown.idle { background: #ffffff; }
@@ -200,8 +216,11 @@ input.field.bad { border-color: var(--bad); }
 .dot.off { background: #ff8a80; }
 
 /* Sheets, toasts, banners */
-.scrim { position: fixed; inset: 0; background: rgba(15, 15, 36, 0.55); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.sheet { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+/* `--guide-bottom` is the room that the card of the guided first build takes at the foot of a small
+   screen (phase2/FirstBuild.tsx): a window stays above it. The height follows the bars of a phone's
+   browser (dvh), so the foot of a window is never under them. */
+.scrim { position: fixed; inset: 0; background: rgba(15, 15, 36, 0.55); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px 16px calc(16px + var(--guide-bottom, 0px)); }
+.sheet { width: min(560px, 100%); max-height: calc(100vh - 32px - var(--guide-bottom, 0px)); max-height: calc(100dvh - 32px - var(--guide-bottom, 0px)); overflow: auto; }
 .sheet .panel-body { gap: 14px; }
 .banner {
   position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60;
@@ -441,7 +460,7 @@ input.field.bad { border-color: var(--bad); }
 .roomstats .kv .v { font-size: 14px; white-space: normal; text-align: left; }
 .sdl { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
 .sdl .ctl .hint { display: none; }
-.manual-side { width: min(520px, 42vw); flex-shrink: 0; border-left: 3px solid var(--line); background: var(--panel); display: flex; flex-direction: column; height: 100vh; position: sticky; top: 0; }
+.manual-side { width: min(520px, 42vw); flex-shrink: 0; border-left: 3px solid var(--line); background: var(--panel); display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: sticky; top: 0; }
 .manual-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 3px solid var(--line); background: var(--lav); color: var(--on); font-size: 24px; }
 .manual-scroll { flex: 1; overflow-y: auto; padding: 12px 18px 24px; }
 .manual { font-size: 15px; line-height: 1.5; display: flex; flex-direction: column; gap: 10px; }
@@ -583,6 +602,23 @@ input.field.bad { border-color: var(--bad); }
 .tour-card .tour-strong { font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .tour-card .tour-clock { font-size: 14px; color: var(--muted); font-weight: 700; }
 .tour-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* On a phone, upright or sideways, and on the screens of a folding phone the card docks at the
+   foot of the screen, as wide as the screen (components/guideCard.ts). It is set a little smaller,
+   so that it leaves more of the screen to what it points at. */
+.guide-card.docked { padding: 0 12px 10px; gap: 5px; }
+.guide-card.docked .tour-top { margin: 0 -12px 1px; padding: 3px 12px; }
+.guide-card.docked h3 { font-size: 21px; }
+.guide-card.docked p { font-size: 14.5px; line-height: 1.35; }
+.guide-card.docked .tour-clock, .guide-card.docked .fb-more { font-size: 13px; }
+/* A phone held sideways has very little height: the card is set smaller again. */
+@media (max-height: 480px) {
+  .guide-card.docked { padding: 0 10px 8px; gap: 3px; }
+  .guide-card.docked .tour-top { margin: 0 -10px 1px; padding: 2px 10px; }
+  .guide-card.docked h3 { font-size: 18px; }
+  .guide-card.docked p { font-size: 13.5px; line-height: 1.3; }
+  .guide-card.docked .tour-clock, .guide-card.docked .fb-more { font-size: 12.5px; }
+  .guide-card.docked .tour-btns { margin-top: 0; }
+}
 .tour-btns { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
 .tour-btns .btn { min-width: 72px; }
 .tour-btns .tour-end { margin-left: auto; }
@@ -622,3 +658,43 @@ input.field.bad { border-color: var(--bad); }
 .screen-letter { background: var(--sun); color: var(--on); }
 /* The name of the practice beside its map: two lines before it is cut, so that the room can read who it is. */
 .screen-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------------------------------
+   The facilitator's pages on a tablet, a phone and a folding phone (section 10.8). A laptop
+   keeps its three columns. From 820 px to 1200 px (a tablet, the inner screen of a folding phone
+   held sideways) the players stand beside the projector, and the panels that are seldom needed
+   go under them side by side: a narrower row of the list of players would cut a name. Below that
+   everything is one column, and below 700 px with less air around it. */
+.hosthead { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.hosthead-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 820px) and (max-width: 1200px) {
+  .hostwrap:not(.with-manual) .console-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; }
+  .hostwrap:not(.with-manual) .console-grid > .ccol:nth-child(3) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: start; }
+}
+/* A low screen (a phone or a folding phone held sideways): the stage and its controls take less
+   height, and the programme goes under the columns, so that the players and the projector start
+   on the first screen. */
+@media (max-height: 700px) and (max-width: 1200px) {
+  .console { padding: 10px 12px 16px; gap: 10px; }
+  .stagebar { padding: 8px 12px; gap: 8px 18px; }
+  .stagebar .countdown { font-size: 44px !important; min-width: 132px !important; }
+  .stagebar .face { font-size: 26px !important; }
+  .console > .prog { order: 5; }
+}
+/* The console manual beside the console needs a wide window. On a narrower screen it lies over the console, with its own button to close it. */
+@media (max-width: 899px) {
+  .manual-side { position: fixed; inset: 0; z-index: 45; width: 100%; border-left: 0; }
+}
+@media (max-width: 699px) {
+  .console { padding: 10px 10px 16px; gap: 10px; }
+  .watchers { padding: 4px 10px; }
+  .host-first { padding: 10px; gap: 12px; }
+  .host-first h1 { font-size: 34px; }
+  .newsess { grid-template-columns: minmax(0, 1fr); }
+  .solohead { grid-template-columns: minmax(0, 1fr); }
+  .srow { grid-template-columns: auto minmax(0, 1fr); }
+  .srow .sbtns { grid-column: 1 / -1; justify-content: flex-start; }
+  /* A choice of two or three keeps its words whole: the row grows with them. */
+  .modes { height: auto; min-height: 52px; }
+  .modes button { padding: 4px 6px; line-height: 1.15; }
+}
