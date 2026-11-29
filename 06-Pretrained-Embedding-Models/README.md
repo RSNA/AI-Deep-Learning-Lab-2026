@@ -30,24 +30,23 @@ By the end of this session, participants will be able to:
 
 ## Materials
 
-Materials for this lab will be posted here before the meeting.
-
-<!--
-PRESENTERS: Replace the line above with links to your materials. For example:
-
 | Material | Link |
 | --- | --- |
-| Notebook | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/06-Pretrained-Embedding-Models/YOUR_NOTEBOOK.ipynb) |
-| Slides | [Slides.pdf](./Slides.pdf) |
+| Notebook (`pretrained_embedding_models.ipynb`) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/06-Pretrained-Embedding-Models/pretrained_embedding_models.ipynb) |
 
-Also add any setup participants must complete before the session (e.g., accounts, API keys, runtime type).
-See ../CONTRIBUTING.md for full instructions.
--->
+The notebook classifies findings in chest X-rays from the [NIH-14 dataset](https://nihcc.app.box.com/v/ChestXray-NIHCC) with embeddings from [MedSigLIP](https://developers.google.com/health-ai-developer-foundations/medsiglip) and EmbeddingGemma 2. It has four parts:
+
+1. Train and evaluate logistic regression classifiers on precomputed embeddings.
+2. Train and evaluate neural network classifiers on the same embeddings, and explore the predictions interactively.
+3. Classify images zero-shot by comparing image embeddings with text embeddings.
+4. Explore individual images with MedGemma 1.5.
 
 ## Before the Session
 
 - Bring a laptop with a recent version of the [Chrome browser](https://www.google.com/chrome/).
 - Make sure you can sign in to a Google account, which you need to run notebooks in [Google Colab](https://colab.research.google.com/).
+- Parts 3 and 4 load models from Hugging Face. If you don't have a Hugging Face account, [create one for free](https://huggingface.co/join). Then accept the usage conditions on the [MedSigLIP](https://huggingface.co/google/medsiglip-448) and [MedGemma 1.5](https://huggingface.co/google/medgemma-1.5-4b-it) model pages, and create a `read` access token in your [Hugging Face settings](https://huggingface.co/settings/tokens).
+- The notebook needs a GPU. In Colab, choose **Runtime → Change runtime type → T4 GPU** (free) before you run any cell.
 
 ---
 
