@@ -770,7 +770,7 @@ sections:
         title: Thank you
         subtitle: "Keep playing for one month after RSNA. **radagents.tech**"
         alone:
-          subtitle: "You can play again whenever you like. **radagents.tech**"
+          subtitle: "You can play again whenever you like. **radagents.vercel.app**"
           qr: false
         solo_passcode: "Use the passcode {passcode} to play on your own."
         qr: {show: link, url: "https://docs.google.com/forms/d/e/1FAIpQLSebaB_5ezOlX2GxAC_aJYVBFjrjBgEcCg9ofouv49Y6rvlnxg/viewform", label: Tell us how it went}

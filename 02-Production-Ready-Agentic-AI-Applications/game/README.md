@@ -1,6 +1,6 @@
 # The agentic AI game of RSNA 2026 Deep Learning Lab 02
 
-**Play it at [radagents.tech](https://radagents.tech).** It runs in a browser on a laptop or a
+**Play it at [radagents.vercel.app](https://radagents.vercel.app).** It runs in a browser on a laptop or a
 phone. You do not need an account, and nothing is installed.
 
 You are the new AI director of a radiology practice, and the game has three phases:
