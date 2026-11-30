@@ -1,0 +1,438 @@
+# System B, Phase 1: the 7 candidate problems, with the key.
+# Field definitions and the checked rules are in SCHEMA.md section 5.2.
+# Two are not real problems here. Two are real and need no AI (rungs 2 and 1). Two are real and
+# need one model (rungs 3 and 4). One needs an agentic system (rung 5).
+# Seven since 2026-11-21 (Pouria, round 10: ten were too many for ten minutes). b-p-04, b-p-08
+# and b-p-09 were removed, the ones whose class was argued most weakly. They are parked in
+# parked/phase1_removed_2026-11-21.yaml. Ids are not reused, so the numbering has gaps.
+# The order below is the order players see.
+# Every number is invented and is the same in problems.yaml, insights.yaml and system.yaml.
+
+- id: b-p-01
+  public:
+    title: ED reports take too long
+    description: >-
+      The emergency physicians say CT reports get slower every month. Their director wants AI to
+      speed up the reading.
+  key:
+    class: not_real
+    real: false
+    tier: null
+    flagship: false
+    trap: none
+    tempting_class: single_model
+    decoy_kind: not_happening
+    burden:
+      kind: complaints
+      size: small
+      note: >-
+        Median scan-to-report time is 31 minutes by day and 52 by night, against a 60-minute
+        target, and flat for two years. The complaints are loud and the delay is not there.
+    rationale: >-
+      This is the loudest complaint in the practice, and the measured turnaround is under its
+      target by day and by night and has not moved in two years. The director is right about
+      single nights, when a bleed can wait too long, and wrong about the average. That true
+      part is a different card.
+    background: >-
+      This is the loudest complaint in the practice. The ED medical director raises it at
+      every joint meeting and says reports get slower every month. He speaks for forty
+      physicians, he is sincere, and in an interview he says it with complete conviction. In
+      many practices the loudest voice sets the AI agenda, which is why this card is first on
+      the list.
+    justification:
+      fix: Nothing to fix. Show him the chart.
+      shown_by: >-
+        One card. The chart of two years of ED report times draws the day and night medians
+        flat at about 31 and 52 minutes, with the 60-minute target as a dashed line above
+        both.
+      tempting: >-
+        A model that speeds up the reading is the director's own request. There is no delay
+        for it to remove. The part of his complaint that holds up is one subgroup, the bleeds
+        at night, and the same card shows it.
+    settled_by:
+      - insights: [b-i-02]
+        settles: not_real
+        reasoning: >-
+          The chart shows flat medians of about 31 and 52 minutes for two years, both under the
+          60-minute target that is drawn on it.
+    source: [RG-T3]
+    passage: >-
+      Characterise the baseline before anything else, with performance measured on average and
+      for subgroups.
+
+- id: b-p-02
+  public:
+    title: Screening patients do not come back
+    description: >-
+      A clean lung screening scan means a return visit every year. The coordinator who runs the program says
+      many patients never come back.
+  key:
+    class: no_ai
+    real: true
+    tier: 2
+    flagship: false
+    trap: overbuilt
+    tempting_class: agentic
+    decoy_kind: null
+    burden:
+      kind: patient_harm
+      size: moderate
+      note: >-
+        Of 1,020 clean screening scans due again last year, 46 percent came back on time, 12
+        percent late and 42 percent not at all. About 430 patients a year drop out of screening.
+    rationale: >-
+      It looks like the nodule problem, because a follow-up scan does not happen. The work is
+      different. Every patient has the same single step, a return twelve months after a clean
+      scan, and the due date is already on file. No reminder is sent. The mammography program
+      mails recall letters from the same scheduling system, and 84 percent of its patients
+      return on time. A due date and a letter can be written down as a rule, so an agent would
+      only add cost and new ways to fail to what is really a mail merge.
+    background: >-
+      The practice runs a lung cancer screening program with 1,150 patients. A patient with a
+      clean scan should come back in twelve months. One nurse runs the program alone,
+      keeps the due dates, and cannot mail a thousand letters by hand, so nearly half of the
+      patients drift away.
+    justification:
+      fix: Switch on the recall letters that the scheduling system already sends for mammography.
+      shown_by: >-
+        One card. The follow-up match shows that 42 percent of screening patients never came
+        back, and its note says that every due date is on file, that no reminder is sent, and
+        that mammography mails recall letters from the same system and gets 84 percent back
+        on time. The simple fix is shown working in the same practice.
+      tempting: >-
+        On the chart this card and the nodule card look the same, and a player who has seen
+        why the nodules need an agent may put both there. Here nothing differs from patient to
+        patient. A model that predicts who will not return is the other tempting answer, and
+        it would predict what a letter prevents.
+    settled_by:
+      - insights: [b-i-10]
+        settles: real
+        reasoning: >-
+          The match shows that 42 percent of clean screening scans due again never came back.
+      - insights: [b-i-10]
+        settles: class
+        reasoning: >-
+          The note says every due date is on file, no reminder is sent, and mammography's
+          recall letters from the same system bring 84 percent back. Fixed logic, no judgment.
+      - insights: [b-i-05]
+        settles: class
+        reasoning: >-
+          In the hand trace all 20 screening cases took one step, the due date.
+    source: [RG-T1, RG-TAB2, KH-OVERCOMP]
+    passage: >-
+      If a clearly written rule set could produce the same result without the language model,
+      the agent is unnecessary.
+
+- id: b-p-03
+  public:
+    title: The reading room phone never stops
+    description: >-
+      Radiologists say phone calls break their concentration all day. Some want a voice
+      assistant to answer them.
+  key:
+    class: no_ai
+    real: true
+    tier: 1
+    flagship: false
+    trap: overbuilt
+    tempting_class: agentic
+    decoy_kind: null
+    burden:
+      kind: radiologist_time
+      size: moderate
+      note: >-
+        1,040 calls reached the reading room in ten day shifts, about one every five minutes.
+        830 of them needed no radiologist. Before the clerk post was cut in 2024, radiologists
+        took about 20 calls a shift.
+    rationale: >-
+      Four of five calls need no radiologist, and most ask one thing, whether a scan has been
+      read. The answer is a single field on the worklist, which a clerk or the front desk can
+      read out. Until 2024 a clerk sat in the reading room, and radiologists took about 20
+      calls a shift. The post was cut, and they now take 104. Giving the post back, or sending
+      status calls to the front desk, removes the cause. A voice assistant could answer these
+      them too. It was quoted at twice the clerk's salary, needs access to the worklist
+      and the paging system, and would be one more system to watch, so the fix that already
+      worked here comes first.
+    background: >-
+      Radiologists are interrupted about every five minutes by the reading room phone. Some
+      have asked for a voice assistant that answers it. Until 2024 a clerk sat in the reading
+      room and took these calls, and the post was cut in a budget round.
+    justification:
+      fix: Give the reading room its clerk back, or send status calls to the front desk.
+      shown_by: >-
+        One card. The shift tally counts 1,040 calls in ten shifts, of which 830 needed no
+        radiologist, and its body gives the before and after of the practice's own decision:
+        about 20 calls a shift with the clerk, 104 without. The fix worked here until it was
+        cut. The note of the card gives the price of the voice assistant, twice the clerk's
+        salary before it is connected to the worklist.
+      tempting: >-
+        A voice assistant is the staff's own request and reads like agent work, because it
+        would have to look up the worklist and page people. It could do the job (Pouria,
+        2026-11-22: a player can fairly argue that), so the card does not claim that it would
+        fail. It gives what settles the choice: the calls it would answer are the ones a clerk
+        answered two years ago, and the quote for it was twice that salary before the work of
+        connecting it. A phone menu is a fair answer too, and it sits in the same class.
+    settled_by:
+      - insights: [b-i-08]
+        settles: real
+        reasoning: >-
+          The tally gives the size, about 104 calls a shift, one every five minutes.
+      - insights: [b-i-08]
+        settles: class
+        reasoning: >-
+          Four in five calls needed no radiologist, and before the clerk post was cut the
+          radiologists took about 20 a shift. The fix is staffing or call routing.
+    source: [RG-T1, KH-OVERCOMP, RG-T3]
+    passage: >-
+      Most radiology tasks that benefit from automation do not need an agent. The simplest
+      approach that meets the goal is usually the right one.
+
+- id: b-p-05
+  public:
+    title: Nodule follow-ups fall through
+    description: >-
+      Lung nodules found by chance get a follow-up recommendation, often written without older
+      scans to compare. Nobody checks that the follow-up happens. Staff suggest a tracking list
+      with reminder letters.
+  key:
+    class: agentic
+    real: true
+    tier: 5
+    flagship: true
+    trap: underbuilt
+    tempting_class: no_ai
+    decoy_kind: null
+    burden:
+      kind: patient_harm
+      size: large
+      note: >-
+        Of 742 reports that advised a follow-up chest CT last year, 36 percent had no follow-up
+        scan at all, about 270 patients. Both lung cancers that were diagnosed late had a
+        reported nodule and no follow-up.
+    rationale: >-
+      The burden is the largest in the practice and it is patient harm. For most of these
+      patients the older scans that matter are elsewhere, at another hospital, in an outside
+      archive or on a disc. Somebody has to find them, then check the chart for cancer history
+      or smoking, and sometimes call the clinic, and each step depends on what the last one
+      found. After that work a third of the recommendations change. Reminder letters were tried,
+      and a third were wrong for the patient who got them. The path cannot be fixed in advance,
+      and no radiologist has the time to walk it for 742 patients a year. That kind of
+      digging is what agents are good at.
+    background: >-
+      A radiologist reads a chest CT that was done for another reason, sees a small lung
+      nodule and writes a follow-up recommendation, often without the older scans that would
+      show whether the nodule is new. After that nobody owns the patient. The ordering doctor
+      may never read the line, the patient may change doctors, and the practice keeps no list
+      of who is due. Two patients were later diagnosed with lung cancer that had been a
+      reported nodule.
+    justification:
+      fix: >-
+        An agent that finds the older scans and the history, picks the guideline and drafts the
+        follow-up for a radiologist to approve.
+      shown_by: >-
+        Two cards. The follow-up match shows the size and the harm, 36 percent of advised
+        follow-ups never done and both late cancers among them. The hand trace shows the kind
+        of work. For 31 of 40 nodules the report and the local PACS were not enough, the
+        missing pieces sat in three different places, each step depended on the last, and the
+        advice changed for 12. The coordinator adds that letters to everyone were wrong for a
+        third.
+      tempting: >-
+        The staff's own suggestion, a tracking list with reminder letters, is the trap, and
+        it is the fix that works for the screening patients next door. Here the advice in the
+        report is a first guess, so a letter repeats a guess. One language model call on the
+        report fails for the same reason, because the missing facts are not in the report.
+    settled_by:
+      - insights: [b-i-10]
+        settles: real
+        reasoning: >-
+          The match shows that 36 percent of advised follow-ups never happened, where
+          practices that track them lose about 1 in 5, and that both late cancers were among
+          them.
+      - insights: [b-i-05]
+        settles: class
+        reasoning: >-
+          The hand trace shows that for 17 of 40 nodules the older scans had to be found
+          outside the local PACS, that others needed the chart or a call, that each step
+          depended on the last, and that the advice changed for 12. No fixed sequence covers
+          the cases, so a letter and a single language call both fall short.
+    source: [RG-T1, RG-TAB2, RG-T3]
+    passage: >-
+      Reserve agents for multistep work whose path cannot be fixed in advance. The running
+      example is nodule follow-up: detect, check priors and the chart, choose the guideline,
+      draft the recommendation.
+
+- id: b-p-06
+  public:
+    title: MRI patients do not show up
+    description: >-
+      Staff say missed MRI appointments leave the scanner idle. They want a model that predicts
+      who will not show.
+  key:
+    class: not_real
+    real: false
+    tier: null
+    flagship: false
+    trap: none
+    tempting_class: single_model
+    decoy_kind: already_solved
+    burden:
+      kind: money
+      size: small
+      note: >-
+        The no-show rate was 11 percent through 2025. Text reminders began in February 2026
+        and the rate is now 4 percent, below the 6 percent of the region.
+    rationale: >-
+      The complaint describes a problem the practice used to have. A simple text reminder already cut no-shows by two thirds,
+      and the practice now does better than the region. The baseline that a prediction model
+      would have to beat is 4 percent, and the automation that got it there was a rule.
+    background: >-
+      Staff say that missed MRI appointments leave the scanner idle and cost the practice
+      money, and they want a model that predicts who will not show. The complaint was true
+      through 2025.
+    justification:
+      fix: Nothing to fix. The text reminders of February 2026 fixed it.
+      shown_by: >-
+        One card. The chart draws the no-show rate falling from 11 percent to 4 after the
+        reminders began, with the regional average of 6 percent as a dashed line that the
+        practice is now under.
+      tempting: >-
+        A no-show prediction model is a classic narrow model and the staff ask for it by
+        name. It would have to beat 4 percent, and the tool that reached 4 percent was a text
+        message.
+    settled_by:
+      - insights: [b-i-07]
+        settles: not_real
+        reasoning: >-
+          The chart shows the fall from 11 to 4 percent after text reminders, below the
+          regional average of 6 that is drawn on it.
+    source: [RG-T3, KH-OVERCOMP]
+    passage: >-
+      The baseline includes the automation the workflow already contains.
+
+- id: b-p-07
+  public:
+    title: Brain bleeds wait at night
+    description: >-
+      At night one radiologist reads for three hospitals. The ED worries that a head CT with a
+      bleed waits behind routine scans.
+  key:
+    class: single_model
+    real: true
+    tier: 3
+    flagship: false
+    trap: none
+    tempting_class: null
+    decoy_kind: null
+    burden:
+      kind: patient_harm
+      size: moderate
+      note: >-
+        108 overnight head CTs showed a bleed last year. Their reports took a median 54
+        minutes against a 30-minute policy, and 21 waited more than an hour.
+    rationale: >-
+      The average turnaround meets its target, and this subgroup does not. The night list is
+      read in order of arrival, and a rule cannot sort it. The STAT flag is on 94 percent of night
+      orders, and the order for a bleed says headache, fall or confusion, like the order for a
+      normal scan. Reading every head CT first does not sort it either. Only 1 in 18 shows a
+      bleed, so for each bleed 17 normal scans would jump ahead of the other emergencies. The
+      only place the bleed shows is the images. Finding it is one perception task, and a
+      narrow model that moves a positive scan to the top is the smallest step that works.
+    background: >-
+      From 11 pm to 7 am one radiologist reads for three hospitals, in order of arrival. A
+      head CT with a bleed waits behind the routine studies that came before it. The
+      practice's own policy asks for a report on a critical finding within 30 minutes.
+    justification:
+      fix: A bleed detection model that moves a positive head CT to the top of the night list.
+      shown_by: >-
+        One card. The ED report times card says that bleeds waited a median 54 minutes against
+        the 30-minute policy, that 94 percent of night orders are marked STAT, and that the
+        order for a bleed uses the same words as the order for a normal scan. It also says
+        that only 1 in 18 night head CTs shows a bleed, so head CTs first would move 17
+        normal scans ahead of the other emergencies for each one. Nothing that is written
+        down can sort the list.
+      tempting: >-
+        A second night radiologist is the answer without AI. It would work and costs a full
+        salary for nine scans a month, so a player who answers no AI gets partial credit. A
+        sorting rule is the cheap answer, and the card closes both forms of it. The STAT flag
+        is on nearly every order. Head CTs first is the rule a radiologist will propose, and
+        it helps one bleed by pushing 17 normal head CTs ahead of a clot in the lung or a
+        trauma scan.
+    settled_by:
+      - insights: [b-i-02]
+        settles: real
+        reasoning: >-
+          The card shows that 108 bleeds waited a median 54 minutes overnight, against the
+          30-minute policy, and that 21 waited over an hour.
+      - insights: [b-i-02]
+        settles: class
+        reasoning: >-
+          The STAT flag is on 94 percent of night orders and the order text does not tell a
+          bleed from a normal scan. Only 1 in 18 night head CTs shows a bleed, so reading head
+          CTs first moves 17 normal scans ahead of other emergencies for each one. Sorting
+          needs something that looks at the images, and nothing more.
+    source: [RG-T1, RG-TAB2, RG-T3]
+    passage: >-
+      A narrow predictive model fits a single, well-defined perception or classification task.
+
+- id: b-p-10
+  public:
+    title: Patients cannot understand their reports
+    description: >-
+      Signed reports reach the patient portal at once, and patients write in alarm. Part of
+      every radiologist's bonus depends on how patients rate their reports. Staff want an AI
+      assistant to talk patients through results.
+  key:
+    class: single_model
+    real: true
+    tier: 4
+    flagship: false
+    trap: overbuilt
+    tempting_class: agentic
+    decoy_kind: null
+    burden:
+      kind: radiologist_time
+      size: moderate
+      note: >-
+        About 90 messages a week ask what a report means. A radiologist calls each patient
+        back, about 6 minutes a call, which is 9 radiologist hours a week.
+    rationale: >-
+      Seven in ten messages ask one thing, what the report means in plain words. The answer
+      without AI was tried. A glossary went onto the portal in 2025 and the messages did not
+      fall, because every report is worded differently. Every answer starts from one input,
+      the signed report, and no call needed the chart or another record. Giving the report to
+      a language model and asking for a short plain summary to release with it is the same
+      fixed step every time. An assistant that converses and looks things up would add risk
+      and cost to a task that needs neither.
+    background: >-
+      A signed report goes to the patient portal at once. Patients read it before their doctor
+      does, meet words like nonspecific and unremarkable, and write to the practice. A
+      radiologist calls each of them back, about ninety patients a week. Why the partners
+      care (Pouria, 2026-11-22): the hospital contracts pay a quality bonus, and part of it
+      depends on how patients rate their reports. The card says so.
+    justification:
+      fix: >-
+        One language model call per report, with the signed report as input and a short plain
+        summary as output, released with the report.
+      shown_by: >-
+        One card. The sample of 200 messages shows that 142 asked what the report means in
+        plain words, that the call-backs take 9 radiologist hours a week, that the glossary of
+        2025 changed nothing, and that every answer started from the signed report alone.
+      tempting: >-
+        The staff ask for an assistant that talks patients through results, which reads like
+        an agent. Nothing has to be looked up and no step depends on another, so there is no
+        path to choose. The glossary is the answer without AI, and the card shows it failed.
+    settled_by:
+      - insights: [b-i-12]
+        settles: real
+        reasoning: >-
+          The sample shows that 7 in 10 messages ask what the report means, about 90 a week,
+          at a cost of 9 radiologist hours a week.
+      - insights: [b-i-12]
+        settles: class
+        reasoning: >-
+          The glossary did not help, and every answer started from the signed report alone.
+          One input and one plain summary, every time, is a language task.
+    source: [RG-T1, RG-TAB2, KH-LLM2AGENT]
+    passage: >-
+      A standalone language model fits a language task done in one call, such as rewriting a
+      report in plain language.

@@ -1,0 +1,477 @@
+# System B, Phase 1: the 10 investigations and the tiles they unlock.
+# Field definitions and the checked rules are in SCHEMA.md section 5.3.
+#
+# Ten investigations since 2026-11-21 (Pouria, round 10; it was twelve). Eight carry evidence.
+# Two are there for the story (key.role: story): the vendor and the senior partner. They are
+# short, a little funny and settle nothing. The file order is the order the player sees.
+# b-i-06 (the suggestion box) and b-i-11 (the worklist logs) were removed, and b-i-01, b-i-07
+# and b-i-08 lost the parts about a removed problem. All of it is parked in
+# parked/phase1_removed_2026-11-21.yaml. Ids are not reused, so the numbering has gaps.
+# Work (bandwidth x seconds): 4 interviews x 10, 3 data pulls x 30, one large audit x 60, one
+# small audit x 30 and one observation x 60 = 280. Every investigation is within reach.
+# One card shows whether a problem is real: the card carries the number and what to hold it
+# against. A tile states what was seen or said and never names a class.
+
+- id: b-i-01
+  method: interview
+  character: b-ed-director
+  public:
+    title: Talk to the ED medical director
+    teaser: He speaks for the emergency physicians, so hear what the ED wants.
+  bandwidth: 1
+  seconds: 10
+  tile:
+    type: quote
+    headline: The ED director says reports keep getting slower
+    body: >-
+      Dr. Reyes speaks for *forty* emergency physicians.
+    data:
+      speaker: b-ed-director
+      text: |-
+        Your reports are slow, and slower every month. My doctors wait on every single CT.
+        Last month a brain bleed sat an hour at night. Our own policy says thirty minutes.
+        I say this at every joint meeting. Somebody has to.
+  key:
+    bears_on:
+      - problem: b-p-01
+        shows: real
+        class: null
+        strength: hint
+        note: >-
+          He claims a general and growing delay. The chart of report times does not support
+          it. This is the wrong reading the tile invites.
+      - problem: b-p-07
+        shows: real
+        class: null
+        strength: hint
+        note: >-
+          One bleed that waited an hour at night, twice the thirty minutes of the policy. An
+          anecdote until the data pull gives the count.
+    reliability: opinion
+    red_herring: true
+    source: [RG-T3]
+
+- id: b-i-02
+  method: data_pull
+  character: null
+  public:
+    title: Pull two years of ED report times
+    teaser: Compare emergency CT by day and by night, with overnight head CTs counted separately.
+  bandwidth: 2
+  seconds: 15
+  tile:
+    type: chart
+    headline: ED CT report times have been flat for two years
+    body: >-
+      Of 1,930 overnight head CTs last year, **108 showed a bleed**, *1 in 18*. Read in order
+      of arrival, they waited a **median 54 minutes**, *like every other night scan*. The
+      policy for a critical finding is **30 minutes**, and **21 waited over an hour**.
+    data:
+      kind: line
+      x_label: Quarter
+      y_label: Median minutes from scan to report
+      series:
+        - name: Day
+          points: [["Q4 2024", 30], ["Q1 2025", 31], ["Q2 2025", 31], ["Q3 2025", 32],
+                   ["Q4 2025", 30], ["Q1 2026", 31], ["Q2 2026", 31], ["Q3 2026", 32]]
+        - name: Night
+          points: [["Q4 2024", 51], ["Q1 2025", 52], ["Q2 2025", 53], ["Q3 2025", 51],
+                   ["Q4 2025", 52], ["Q1 2026", 53], ["Q2 2026", 52], ["Q3 2026", 52]]
+        - name: Target (60 minutes)
+          points: [["Q4 2024", 60], ["Q1 2025", 60], ["Q2 2025", 60], ["Q3 2025", 60],
+                   ["Q4 2025", 60], ["Q1 2026", 60], ["Q2 2026", 60], ["Q3 2026", 60]]
+      note: >-
+        **94 percent** of night orders carry the STAT flag. Bleed orders said *headache, fall
+        or confusion*, like normal scans. Head CTs first would move **17 normal scans** ahead
+        of other emergencies per bleed.
+  key:
+    bears_on:
+      - problem: b-p-01
+        shows: not_real
+        class: null
+        strength: piece
+        note: >-
+          Flat medians, day and night, both under the 60-minute target that is drawn on the
+          chart.
+      - problem: b-p-07
+        shows: real
+        class: null
+        strength: piece
+        note: >-
+          Bleeds wait as long as normal scans, 54 minutes against a policy of 30.
+      - problem: b-p-07
+        shows: class
+        class: single_model
+        strength: piece
+        note: >-
+          The STAT flag is on nearly every night order and the order text does not tell a bleed
+          from a normal scan. Reading every head CT first is the one rule left, and with 1
+          bleed in 18 head CTs it moves 17 normal scans ahead of the other emergencies for
+          each bleed. Nothing written down can sort the list.
+    yardstick: >-
+      The 60-minute target is drawn as a dashed line above both curves. The body sets the 54
+      minutes of a bleed against the 30-minute policy and gives the share of head CTs with a
+      bleed, 108 of 1,930 or 1 in 18. The note shows that the STAT flag, on 94 percent of night
+      orders, cannot tell one scan from another, and turns the 1 in 18 into the 17 normal scans
+      that a head-CT-first rule would move up for each bleed.
+    reliability: measured
+    red_herring: false
+    source: [RG-T3]
+
+- id: b-i-03
+  method: interview
+  character: b-vendor
+  public:
+    title: Talk to the vendor waiting in the hallway
+    teaser: He has a slide deck and says he can help with everything.
+  bandwidth: 1
+  seconds: 10
+  tile:
+    type: quote
+    headline: The vendor says one product fixes everything
+    body: >-
+      Mr. Lawson sells an AI platform and was waiting in the hallway.
+    data:
+      speaker: b-vendor
+      text: |-
+        Our AI platform solves all seven of your problems. I counted them on the way in.
+        It is fully autonomous, so nobody ever has to check its work.
+        I can have a quote on your desk before lunch.
+  key:
+    role: story
+    bears_on: []
+    story_note: >-
+      A smile and a warning. He has not looked at a single number, and "nobody has to check its
+      work" is the opposite of what the article asks for. The player learns nothing about any
+      problem and meets the hype that the whole phase argues against.
+    reliability: opinion
+    red_herring: false
+    source: [RG-CONCL, RG-TAB5]
+
+- id: b-i-04
+  method: interview
+  character: b-navigator
+  public:
+    title: Talk to the radiology coordinator
+    teaser: She keeps the lists that nobody else has time for.
+  bandwidth: 1
+  seconds: 10
+  tile:
+    type: quote
+    headline: The coordinator says the two kinds of follow-up differ
+    body: >-
+      Ms. Nair runs lung screening *alone*, for all three hospitals.
+    data:
+      speaker: b-navigator
+      text: |-
+        Screening is simple. A clean scan means back in twelve months, and I hold every date.
+        The chance nodules are different. The old scans are scattered, and each is its own chase.
+        We tried reminder letters for the nodules last spring. A third were wrong for the patient.
+  key:
+    bears_on:
+      - problem: b-p-02
+        shows: class
+        class: no_ai
+        strength: hint
+        note: >-
+          One interval for everyone and a list of dates. The follow-up match gives the size
+          and what mammography does.
+      - problem: b-p-05
+        shows: class
+        class: agentic
+        strength: hint
+        note: >-
+          Her experience is that no two cases took the same steps and that a letter to
+          everyone was wrong for a third. It is one person's month. The hand trace measures it.
+    reliability: opinion
+    red_herring: false
+    source: [RG-T1, RG-T2]
+
+- id: b-i-05
+  method: audit
+  character: null
+  public:
+    title: Trace 60 follow-up cases by hand
+    teaser: Follow 40 chance nodules and 20 screening patients to the correct next step.
+  bandwidth: 3
+  seconds: 20
+  tile:
+    type: audit
+    headline: What it took to close 60 follow-up cases
+    body: >-
+      Two reviewers worked each case to its correct next step. For the nodules, each step
+      *depended on what the last one found*. The advice **changed for 12 nodules**, and 7 of
+      those needed *no follow-up at all*.
+    data:
+      sample_size: 60
+      findings:
+        - {label: "Screening, the due date was the only step", count: 20}
+        - {label: "Nodule, older scans in the local PACS and the report were enough", count: 9}
+        - {label: "Nodule, older scans had to be found outside the local PACS", count: 17}
+        - {label: "Nodule, needed the chart for cancer, smoking or immune status", count: 8}
+        - {label: "Nodule, needed a call to the referring office", count: 6}
+      note: >-
+        The older scans sat in *other hospitals, outside archives or on discs*, out of the
+        reading radiologist's sight.
+  key:
+    bears_on:
+      - problem: b-p-05
+        shows: class
+        class: agentic
+        strength: piece
+        note: >-
+          For 17 of 40 nodules the comparison scans were not where the radiologist could see
+          them, the other routes differ too, each step depended on the last, and the result
+          changed the answer for 12. It does not give the size of the problem across the year.
+      - problem: b-p-02
+        shows: class
+        class: no_ai
+        strength: piece
+        note: >-
+          All 20 screening cases took one identical step. The contrast with the nodules sits
+          inside one tile.
+    yardstick: >-
+      Every count is out of the 40 nodules or the 20 screening cases, so the shares read
+      directly: 9 of 40 nodules could be closed from the local PACS and 31 could not, and all 20
+      screening cases took one step.
+    reliability: measured
+    red_herring: false
+    source: [RG-T1, RG-T2]
+
+- id: b-i-07
+  method: data_pull
+  character: null
+  public:
+    title: Pull the business office numbers
+    teaser: See the missed MRI appointments, quarter by quarter, since 2025.
+  bandwidth: 2
+  seconds: 15
+  tile:
+    type: chart
+    headline: MRI no-shows fell after text reminders began
+    body: >-
+      Text reminders began in *February 2026*. The no-show rate is now **4 percent**, *below
+      the regional average*.
+    data:
+      kind: line
+      x_label: Quarter
+      y_label: MRI appointments missed (percent)
+      series:
+        - name: MRI no-shows
+          points: [["Q1 2025", 11.2], ["Q2 2025", 10.8], ["Q3 2025", 11.4], ["Q4 2025", 10.9],
+                   ["Q1 2026", 7.1], ["Q2 2026", 4.3], ["Q3 2026", 4.0]]
+        - name: Regional average (6 percent)
+          points: [["Q1 2025", 6], ["Q2 2025", 6], ["Q3 2025", 6], ["Q4 2025", 6],
+                   ["Q1 2026", 6], ["Q2 2026", 6], ["Q3 2026", 6]]
+      note: >-
+        The scheduling system texts each patient *two days before* the appointment. Nothing
+        else about MRI booking changed in 2026.
+  key:
+    bears_on:
+      - problem: b-p-06
+        shows: not_real
+        class: null
+        strength: piece
+        note: >-
+          The rate fell from 11 to 4 percent after the reminders, under the regional average
+          that is drawn on the chart.
+    yardstick: >-
+      The regional average of 6 percent is drawn as a dashed line, and the curve is its own
+      before and after, 11 percent through 2025 and 4 percent since the text reminders. The
+      note says that nothing else changed, so the reminders explain the fall.
+    reliability: measured
+    red_herring: false
+    source: [RG-T3, KH-OVERCOMP]
+
+- id: b-i-08
+  method: observation
+  character: null
+  public:
+    title: Shadow ten day shifts in the reading room
+    teaser: Sit with three radiologists and tally what interrupts them.
+  bandwidth: 3
+  seconds: 20
+  tile:
+    type: audit
+    headline: Ten day shifts in the reading room, tallied
+    body: >-
+      A call came **every five minutes**, and **four in five** needed no radiologist. Before
+      the reading room clerk was cut in *2024*, radiologists took about **20 calls a shift**.
+      Now they take **104**.
+    data:
+      sample_size: 10
+      findings:
+        - {label: Phone calls to the reading room, count: 1040}
+        - {label: Calls asking whether a scan had been read, count: 640}
+        - {label: Other calls that needed no radiologist, count: 190}
+        - {label: Calls that needed a radiologist, count: 210}
+      note: >-
+        Three radiologists work each shift. The clerk's post went in a *budget round*, and
+        nobody took over the phone. A voice assistant was quoted at **twice the clerk's
+        salary**, before connecting it to the worklist.
+  key:
+    bears_on:
+      - problem: b-p-03
+        shows: real
+        class: null
+        strength: piece
+        note: >-
+          1,040 calls in ten shifts, one every five minutes.
+      - problem: b-p-03
+        shows: class
+        class: no_ai
+        strength: piece
+        note: >-
+          830 calls needed no radiologist, and with a clerk the radiologists took about 20 a
+          shift. The cause is a post that was cut.
+    yardstick: >-
+      The body turns the raw counts into what they cost per shift: a call every five minutes,
+      four in five of them not for a radiologist, and 104 calls a shift now against 20 when
+      there was a clerk.
+    reliability: measured
+    red_herring: false
+    source: [RG-T3, RG-TAB4]
+
+- id: b-i-09
+  method: interview
+  character: b-senior
+  public:
+    title: Talk to the senior partner
+    teaser: She has spent thirty-four years in this reading room, and she has opinions.
+  bandwidth: 1
+  seconds: 10
+  tile:
+    type: quote
+    headline: The senior partner has seen it all before
+    body: >-
+      Dr. Abernathy has read here for thirty-four years and trained half of the group.
+    data:
+      speaker: b-senior
+      text: |-
+        In 1998 they told me computers would read the films by Christmas. I am still here.
+        My advice is free. Fix the phone before you buy a robot.
+        And whatever you choose, do not touch my hanging protocols.
+  key:
+    role: story
+    bears_on:
+      - problem: b-p-03
+        shows: real
+        class: null
+        strength: echo
+        note: >-
+          She points at the phone. It is an opinion with no count behind it, and the shift
+          tally is what settles it.
+    story_note: >-
+      The voice of experience, with a joke about every wave of technology she has outlived.
+      Her one piece of advice happens to be right, and nothing in the tile proves it.
+    reliability: opinion
+    red_herring: false
+    source: [RG-T1]
+
+- id: b-i-10
+  method: data_pull
+  character: null
+  public:
+    title: Match follow-up advice to the scans that followed
+    teaser: For each report that advised another scan, check whether it was done.
+  bandwidth: 2
+  seconds: 15
+  tile:
+    type: chart
+    headline: About four in ten advised follow-up scans were never done
+    body: >-
+      **742** reports advised a follow-up CT for a chance nodule. Practices that track these
+      lose *about 1 in 5*. Both patients with a late lung cancer are in the **never** group,
+      and each report had *described the nodule and advised follow-up*.
+    data:
+      kind: bar
+      x_label: Kind of follow-up
+      y_label: Patients (percent)
+      series:
+        - name: Done on time
+          points: [["Chance nodules", 47], ["Screening returns", 46]]
+        - name: Done late
+          points: [["Chance nodules", 17], ["Screening returns", 12]]
+        - name: Never done
+          points: [["Chance nodules", 36], ["Screening returns", 42]]
+      note: >-
+        Every screening patient has a due date on file, *twelve months after a clean scan*,
+        and **no reminder is sent**. Mammography mails recall letters from the same system,
+        and **84 percent** return on time.
+  key:
+    bears_on:
+      - problem: b-p-05
+        shows: real
+        class: null
+        strength: piece
+        note: >-
+          The size and the harm. It says nothing about what closing a case takes, so the class
+          stays open.
+      - problem: b-p-02
+        shows: real
+        class: null
+        strength: piece
+        note: >-
+          42 percent never returned. The two bars look alike, and that is the trap.
+      - problem: b-p-02
+        shows: class
+        class: no_ai
+        strength: piece
+        note: >-
+          Every due date is on file, no reminder is sent, and the same system already brings 84
+          percent of mammography patients back with a letter.
+    yardstick: >-
+      The body gives what a practice that tracks follow-ups loses, about 1 in 5, against more
+      than 1 in 3 here. The note gives mammography's 84 percent on time, with recall letters
+      from the same system, against 46 percent for screening without them.
+    reliability: measured
+    red_herring: false
+    source: [RG-T3]
+
+- id: b-i-12
+  method: audit
+  character: null
+  public:
+    title: Read 200 patient messages about results
+    teaser: Find out what patients write after a report lands in the portal.
+  bandwidth: 2
+  seconds: 15
+  tile:
+    type: audit
+    headline: What 200 patients asked after reading their report
+    body: >-
+      About **90** such messages arrive every week. A radiologist calls each patient back,
+      **9 radiologist hours a week**. A glossary went onto the portal in *2025*, and the
+      messages did not fall.
+    data:
+      sample_size: 200
+      findings:
+        - {label: "Asked what the report means, in plain words", count: 142}
+        - {label: Asked how to book the next exam, count: 31}
+        - {label: Asked to speak with their own doctor, count: 17}
+        - {label: Other, count: 10}
+      note: >-
+        Every answer started from one thing, *the signed report*. No call-back needed the
+        chart or another record.
+  key:
+    bears_on:
+      - problem: b-p-10
+        shows: real
+        class: null
+        strength: piece
+        note: >-
+          7 in 10 messages ask what the report means, about 90 a week and 9 radiologist hours.
+      - problem: b-p-10
+        shows: class
+        class: single_model
+        strength: piece
+        note: >-
+          The glossary was tried and failed, and the signed report is the only input every
+          time.
+    yardstick: >-
+      Every count is out of 200 messages, so 142 reads as 7 in 10. The body turns 90 messages
+      a week into 9 radiologist hours a week, and gives the glossary of 2025 as the fix that
+      was tried.
+    reliability: measured
+    red_herring: false
+    source: [RG-T3, RG-T1]

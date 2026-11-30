@@ -1,0 +1,55 @@
+# The lines of the personal report card.
+# Format: engineering spec, sections 5.9 and 6.12. A line is on a player's card when every
+# fact under `when` has that value for the player. Text only: nothing here changes a score.
+# Written 2026-11-26 (Step 9). Every line cites the registry of game.yaml, and the card shows
+# the public name of the paper.
+sections:
+  - id: planning
+    title: What you found in the practice
+    lines:
+      - when: {flagship_found: true}
+        text: You kept the agent for the one problem whose path cannot be fixed in advance.
+        source: [RG-T1]
+      - when: {flagship_found: false}
+        text: The agent project slipped past you. Next time, ask of each problem what the simplest approach that solves it would be.
+        source: [RG-T1]
+      - when: {planning_band: rough}
+        text: Several problems got more AI than they needed. Measure the baseline before you believe a complaint.
+        source: [RG-T3]
+  - id: development
+    title: What you built
+    lines:
+      - when: {map_validated: false}
+        text: No map of yours was validated. Even a plain system that has been tested teaches you more than a clever one that has not.
+        source: [RG-T7]
+      - when: {map_validated: true, map_beats_reference: false}
+        text: Your map worked. Lay it beside the reference, where narrow tools take the well-defined subtasks, one agent gathers, one decides, and a radiologist checks.
+        source: [RG-T5]
+      - when: {map_beats_reference: true}
+        text: Your map scored as high as the partners' own. Every agent, tool and handoff on it earned its place.
+        source: [RG-T10]
+  - id: maintaining
+    title: What a year did to it
+    lines:
+      - when: {ran_a_map: false}
+        text: No system of yours was in service when the year ended. A system that passes its test still has all of its upkeep ahead of it.
+        source: [RG-CONCL]
+      - when: {ran_a_map: true, maintaining_band: rough}
+        text: Your system took most of the year's hits. The test set was last year's patients, so confirm validity again after deployment.
+        source: [RG-T7]
+      - when: {ran_a_map: true, maintaining_band: steady}
+        text: Your system held through the year, but it was repaired late. Next time, look at the incoming data of every model in the week its numbers move.
+        source: [RG-T8]
+      - when: {ran_a_map: true, maintaining_band: strong}
+        text: You repaired what broke and saw part of it coming. Fewer parts behind a standard connector would have needed fewer repairs.
+        source: [RG-T10]
+      - when: {ran_a_map: true, maintaining_band: outstanding}
+        text: You kept the system working through a year of change. You looked into the drift, repaired in time, and kept the parts few.
+        source: [KH-ROAD4]
+closing:
+  rough: That was your first year as AI director. You now know where to look, and the second year will be easier.
+  steady: It was a steady year. Keep measuring before you build, and keep building less than you are asked to.
+  strong: It was a strong year, and the partners will ask you first next time.
+  outstanding: You ran the best practice in the room. Please tell the others how you did it.
+links:
+  - {label: "The lab's page, with the reading list", url: "https://github.com/RSNA/AI-Deep-Learning-Lab-2026"}

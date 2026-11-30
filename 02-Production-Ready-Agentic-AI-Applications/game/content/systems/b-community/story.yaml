@@ -1,0 +1,238 @@
+# System B: story text. Field definitions are in SCHEMA.md section 5.6.
+# Text only. Nothing in this file affects a score.
+# Step 4 wrote the Phase 1 brief (Pouria, 2026-11-17: the story opens with a letter from the
+# head of the practice). Step 6 (2026-11-22) wrote the brief and the reveal letter of Phase 2
+# and three exchanges of small talk for its two new people. Step 8 (2026-11-26) wrote the letter
+# that opens Phase 3, the annual review and three more exchanges. The letters and memos of the
+# year are in maintain.yaml (`news`).
+
+briefs:
+  planning:
+    from: b-chair
+    title: Seven problems, one agent project
+    text: >-
+      Welcome to RadFreaks, the best radiology practice in the whole world. I am the managing
+      partner, so I may be a little biased. Our people have brought me seven problems, and
+      almost every one came with a request for AI. The partners will pay for one agent project,
+      and I doubt that all seven need one. Some may not be real problems here, and others may
+      only need a change in how we work or a single AI model. Please look into them and tell me
+      what each one needs. We radiologists call ourselves great multitaskers, so run several investigations side by side, as many as you can handle. Trust what you can measure more than what
+      you are told, because not every conversation will be useful.
+
+  # Phase 2 (Step 6, 2026-11-22, second version after Pouria's review). The letter opens with a
+  # line of its own for a player who put the nodule follow-ups in the agentic class in Phase 1
+  # (`hit`) and for one who did not (`missed`, which teases). A player with no Phase 1 result
+  # reads the text alone. The news about Jenson AI is as Pouria dictated it, with the founder
+  # unnamed. The last sentence is the only warning of Phase 3 that this phase gives.
+  development:
+    from: b-chair
+    title: Now we build it
+    opening:
+      hit: >-
+        You called it. The partners needed only ten minutes to agree with your report, which is
+        a record in this building. So the nodule follow-ups it is.
+      missed: >-
+        I will be honest with you. Your report pointed us somewhere else, so the partners went
+        back to the numbers, and the agent project is the nodule follow-ups. Think of the report
+        as a warm-up, because you still get to build the system.
+    text: |-
+      Here is how I would like it to work. A chest CT usually waits on our worklist for a day or two before one of us reads it, and I want the system to *use that time*. When the radiologist opens the study, a follow-up plan should be waiting for every nodule, checked against the older scans, ours and everybody else's.
+
+      Today we get about **seven plans in ten** right, from memory and our own PACS. The other three would mean digging through other hospitals, old charts and clinic phone lines, and nobody here has the time for that.
+
+      You have **100,000 dollars** and **three developers** until the end of the year. Please buy what the system needs and nothing just for show. Before it goes live, we will test your system on *four hundred patients* whose correct plans two of our reviewers worked out by hand. That test is only the rehearsal. Afterwards the system goes to work on real patients, for a long time, and that is where we will see how good it truly is.
+
+      You will not see every option on day one, because *what your people learn, build and buy opens more*. Choose with care.
+
+      Also, did you hear the big news? The founder of a big compute company left his old job, or was made to leave, and I will not go into why. He started Jenson AI, and its models now beat OpenAI, Anthropic and Google on every benchmark. Who knows how he did it.
+
+  # Phase 3 (Step 8, 2026-11-26). Pouria: the chair's letter says how the year works. She says it
+  # as the head of a practice would: reports every two months, two numbers, what is in service
+  # when the two months end, the outside designs, the money.
+  maintaining:
+    from: b-chair
+    title: Now it has to keep working
+    text: |-
+      Your system went into service on **January 1**, so congratulations, and my condolences. From now on I will not ask how it did on the four hundred test patients. I will ask how it does on the patients who come through our door.
+
+      Every two months you will get a report with two numbers. **Validity** tells you how many of the plans were right. **Reliability** tells you how many plans came out at all, because a system that is down helps nobody.
+
+      Between two reports you can change the system, test a new version and put it into service. *Whatever is in service when the two months end is what the next report will be about.* If you change nothing, it keeps running as it is.
+
+      An outside group also drew up a design for the partners, and you are welcome to take it. Your account pays for whatever it needs that you do not have yet, and you can always go back to your own.
+
+      Whatever you did not spend is still yours, and the partners have added **40,000 dollars**. That money has to carry the system through the whole year, because *its running costs come out of your account every two months*. Things will come up that nobody can see today, so please keep some money back for them.
+
+letters:
+  planning_reveal:                  # shown at the Phase 1 reveal, with the corrected board (2026-11-18)
+    from: b-chair
+    always: >-
+      Thank you for the report. Our agent project will be the follow-up of lung nodules found by
+      chance. Their older scans are scattered across hospitals, every step depends on what the
+      last one found, and the reminder letters we tried were wrong for a third of the patients.
+      The screening recall beside it only needs the letter our mammography program already
+      sends. Most of the other requests needed a clerk, one model with a narrow job, or nothing
+      at all.
+    variants:
+      rough: >-
+        Your board followed the loudest voices more than the numbers, which happens to all of us
+        in a first week. Please open each card again and ask two questions. Is this really
+        happening, and what is the smallest thing that would fix it? We build for the nodule
+        follow-ups next, and you start level with everyone else.
+      steady: >-
+        You saw through part of the noise. Have another look at the problems you gave more AI
+        than they needed, and at the ones where you took somebody at their word. We build for
+        the nodule follow-ups next.
+      strong: >-
+        This is a sound board. You measured before you believed, and you saved the agent for the
+        work that needs it. Have a look at the one or two cards that you and I sorted
+        differently. We build for the nodule follow-ups next.
+      outstanding: >-
+        This is the board I was hoping for. You told the real problems from the loud ones and
+        gave each one the smallest fix that works. We build for the nodule follow-ups next, and
+        I expect the same care there.
+      empty: >-
+        Your board reached me almost empty, so I have little to judge. That happens in a first
+        week. Please read the corrected board here, starting with the agent project. We build
+        for the nodule follow-ups next, and you start level with everyone else.
+
+  development_reveal:               # shown at the Phase 2 reveal, with the reference map (Step 6, 2026-11-22; one map again since 2026-11-27)
+    from: b-chair
+    always: >-
+      Thank you. Beside your design is one that an outside group drew up. Tools prepare the
+      images, find the patient elsewhere and trim our old reports and the chart, and our
+      coordinator phones the referring offices. A small agent gathers the patient's past, so
+      the expensive model never reads long texts. A second agent decides, and a radiologist
+      checks every plan. Its standard connector earned nothing in the test. From here on, the
+      job is keeping a system running.
+    variants:
+      rough: >-
+        Your system gets hardly more plans right than our radiologists do today without it. Have
+        a look at where each patient was lost. Most of them needed something that nothing in
+        your design could reach, or the deciding agent was handed too much at once. All of that
+        can be repaired, and the coming months are for exactly that.
+      steady: >-
+        Your system does a little better than we do today. Compare the two designs wherever a
+        patient was lost. The usual reasons are a search that did not reach far enough, a
+        deciding agent with too much coming in, or nobody checking the result.
+      strong: >-
+        This is a sound system. It catches most of the patients we lose today, and for the right
+        reasons. Have a look at where the outside design is leaner than yours, because every
+        extra part is one more thing we will have to keep alive.
+      outstanding: >-
+        This is the system I was hoping for. The search, the decision and the check each sit
+        with the operator or the tool that suits them best, and nearly all of the four hundred
+        patients came out right. Now please keep it that way.
+      empty: >-
+        No tested system reached me, so I have nothing to judge. That happens when a build runs
+        out of time. Please study the outside design piece by piece. The coming months are about
+        keeping a system running, and that design is there for you to start from.
+
+  maintaining_reveal:               # the annual review, at the Phase 3 reveal (Step 8, 2026-11-26)
+    from: b-chair
+    always: >-
+      The year is over. In the spring two hospitals changed their scanners, and a model that had
+      learned from the old ones kept answering anyway. In September Jenson AI tripled its
+      prices, in the same month the vendors changed their interfaces. In the autumn a newer
+      model promised more than it delivered. None of this was in last autumn's test. A system
+      that passes its test still has all of its upkeep ahead of it.
+    variants:
+      rough: >-
+        This year your system gave back much of what it had won in the test. Please go through
+        the reports and ask, for each drop, what changed and when you could have known. Some of
+        it was announced, and the rest left traces. A system with fewer parts would also have
+        broken less often.
+      steady: >-
+        Your system held, though only just. It took most of the year's hits and was repaired
+        late or not at all. The reports showed each drop while it was still small, so next year,
+        please look into the first one in the week it arrives.
+      strong: >-
+        This was a good year. You repaired what broke and saw part of it coming. Compare your
+        year with the outside design next to it, which needed fewer repairs than most because it
+        sits behind a standard connector.
+      outstanding: >-
+        This is how a system should be kept. You looked at the data when the numbers moved,
+        repaired what drifted, kept the parts few and the connections standard, and tried a new
+        model on our own patients before you trusted it. The radiologists have stopped noticing
+        the system, which is the best review it will ever get.
+      empty: >-
+        No system of yours ran this year, so the radiologists planned from memory, as they
+        always did. The outside design next to this letter shows what a year does to a system
+        that is left alone, and it is a good place for you to start.
+
+# Small talk in the reading room and the lobby (round 8, 2026-11-18). One exchange plays at a
+# time. Nothing here may touch one of the seven problems, and no line carries a number.
+banter:
+  - id: b-x-01
+    lines:
+      - {speaker: b-night-rad, text: "Do you think AI will replace us?"}
+      - {speaker: b-senior, text: "Relax. Nobody has built a machine that complains the way you do."}
+  - id: b-x-02
+    lines:
+      - {speaker: b-vendor, text: "Our platform even makes coffee."}
+      - {speaker: b-manager, text: "Does it wash the mugs?"}
+      - {speaker: b-vendor, text: "That is on the roadmap."}
+  - id: b-x-03
+    lines:
+      - {speaker: b-pacs-admin, text: "Who named a folder final, final, really final?"}
+      - {speaker: b-ed-director, text: "It was urgent."}
+  - id: b-x-04
+    lines:
+      - {speaker: b-ed-director, text: "I need it yesterday."}
+      - {speaker: b-pacs-admin, text: "Then you should have asked the day before."}
+  - id: b-x-05
+    lines:
+      - {speaker: b-senior, text: "In my day we held films up to the window."}
+      - {speaker: b-mri-tech, text: "Was the window fully autonomous too?"}
+  - id: b-x-06
+    lines:
+      - {speaker: b-manager, text: "Who took the good stapler?"}
+      - {speaker: b-navigator, text: "It left with the last intern."}
+      - {speaker: b-manager, text: "We have never had an intern."}
+  - id: b-x-07
+    lines:
+      - {speaker: b-navigator, text: "I gave my spreadsheet a name. It felt right."}
+      - {speaker: b-chair, text: "What is it called?"}
+      - {speaker: b-navigator, text: "Gerald. He is very organized."}
+  - id: b-x-08
+    lines:
+      - {speaker: b-night-rad, text: "Good morning."}
+      - {speaker: b-chair, text: "It is four in the afternoon."}
+      - {speaker: b-night-rad, text: "Not for me."}
+  - id: b-x-09
+    lines:
+      - {speaker: b-vendor, text: "It learns from every click."}
+      - {speaker: b-senior, text: "So does my cat. I still feed it myself."}
+  - id: b-x-10
+    lines:
+      - {speaker: b-mri-tech, text: "The break room microwave is making that sound again."}
+      - {speaker: b-pacs-admin, text: "Have you tried turning it off and on?"}
+  # Step 6 (2026-11-22): the two people who arrive with Phase 2. Nothing here hints at a map.
+  - id: b-x-11
+    lines:
+      - {speaker: b-developer, text: "I need two more weeks."}
+      - {speaker: b-manager, text: "You said that two weeks ago."}
+      - {speaker: b-developer, text: "And I was right then too."}
+  - id: b-x-12
+    lines:
+      - {speaker: b-consultant, text: "What does this button do?"}
+      - {speaker: b-pacs-admin, text: "Nobody knows. We do not press it."}
+  - id: b-x-13
+    lines:
+      - {speaker: b-chair, text: "How long are you staying?"}
+      - {speaker: b-consultant, text: "One day. Unless the coffee is good."}
+      - {speaker: b-chair, text: "Then you are safe."}
+  # Step 8 (2026-11-26): three more for Phase 3. Nothing here hints at an event of the year.
+  - id: b-x-14
+    lines:
+      - {speaker: b-developer, text: "It worked on my machine."}
+      - {speaker: b-pacs-admin, text: "Then we will ship your machine."}
+  - id: b-x-15
+    lines:
+      - {speaker: b-navigator, text: "Gerald the spreadsheet turned one this year."}
+      - {speaker: b-chair, text: "Did you get him anything?"}
+      - {speaker: b-navigator, text: "A backup."}
+  - id: b-x-16
+    lines:
+      - {speaker: b-chair, text: "How was your year?"}
+      - {speaker: b-night-rad, text: "Which one? I work nights. I get two."}

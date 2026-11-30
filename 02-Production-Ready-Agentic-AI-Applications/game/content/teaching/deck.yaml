@@ -1,0 +1,782 @@
+# The slide deck of the session. Field definitions are in SCHEMA.md section 5.8.
+# One deck for the whole session, shown on the big screen and driven from the host console
+# (Pouria, 2026-11-18: there is no separate deck). A section opens when the session reaches its
+# stage, named by the stage id of the engine (intro, break.planning, break.development,
+# break.maintaining, reflection).
+#
+# Rewritten on 2026-11-28 after Pouria played the whole game (review/fable_prompt_play_feedback.md,
+# section B): every slide in the voice of a person who explains this to colleagues, in whole
+# sentences. One slide opens each phase with its name. The help for Phase 2 and Phase 3 is split
+# into slides that each show one part of the game (the pictures `game-*.png` are taken by
+# tools/screen_walk/slide_shots.mjs, the drawn ones by slides/graphics/). The art of the pack is
+# public, so no picture shows the proposed system or any other answer. New: the room's chart
+# problem by problem, reliability against complexity, a word on compute, the proposed system.
+# The deck as it was is in archive/before-rewrite-2026-11-28/teaching/.
+#
+# Changed on 2026-11-28 after Pouria's second play (archive/before-second-evaluation-2026-11-28/):
+# the boxes of a class share one color on every slide (agentic go, one model sun, no AI sky,
+# not a problem lav), the disclosures, the marked resources of Phase 1 and Phase 2, the
+# "proposed system" and "System 1, System 2" in place of the reference map and the validations,
+# and a last slide with a line under "Thank you" and the passcode of a single-player game.
+# That passcode is never written here: the server puts it in place of {passcode}.
+#
+# Added on 2026-11-30 for the standalone single-player game (PLAN.md, Steps 17 to 22): `alone`
+# on a slide holds what a player on their own reads in place of what the slide says to a room
+# (its title, subtitle or bullets), and `qr: false` there leaves the code of the slide out. A
+# session with a facilitator shows the slides as it did on 2026-11-29.
+#
+# A word between two pairs of stars is marked on the slide. `notes` reach only the host console.
+# A slide reaches a browser only when it is shown, and the host in charge is asked before shared
+# slides run ahead of the game. The recap names the agent project of the practice, so it must
+# never be shown before Phase 1 has closed. No slide is a placeholder any more.
+#
+# The photos of the facilitators are in art/slides/people/ (Bardia, Amirali and Melina from
+# Pouria on 2026-11-22; Pouria's is the profile picture of his own website, to confirm).
+
+sections:
+
+  - id: intro
+    title: Welcome
+    stage: intro
+    slides:
+      - id: s-intro-01
+        layout: title
+        title: Building Production-Ready Agentic AI Applications
+        subtitle: Deep Learning Lab 02 is a game, and you will not write any code.
+        people:
+          - {name: Pouria Rouzrokh, role: Yale University, photo: slides/people/pouria-rouzrokh.png}
+          - {name: Melina Hosseiny, role: UCLA, photo: slides/people/melina-hosseiny.png}
+          - {name: Bardia Khosravi, role: Yale University, photo: slides/people/bardia-khosravi.png}
+          - {name: Amirali Khosravi, role: Mayo Clinic, photo: slides/people/amirali-khosravi.png}
+        qr: {show: join, label: Scan to join}
+        bullets:
+          - "Open **https://radagents.tech** in your laptop browser. You do not need an account."
+        alone:
+          bullets:
+            - "A room of radiologists played this game together at RSNA 2026. Here you play it on your own, with the slides we showed in the room."
+        notes: >-
+          Greet the room and introduce the four of us. Leave this slide up while people join.
+          The QR code and the address are the same as in the lobby, and nobody types a session
+          code. Wait until most people are in.
+
+      - id: s-intro-disclosures
+        title: Disclosures
+        bullets:
+          - Pouria Rouzrokh and Bardia Khosravi are clinical and AI consultants at Paxera Health.
+          - "Melina Hosseiny receives grant support from the NIH T32 Institutional National Research Service Award (grant number T32EB005970)."
+          - "Melina Hosseiny receives grant support from the RSNA Research Resident Grant Award (grant number 7022577, Radiological Society of North America)."
+        notes: >-
+          Read the lines and move on. Pouria gave the first on 2026-11-28 and Melina's two
+          later that evening, and he may add to them before the event.
+
+      - id: s-intro-02
+        layout: cards
+        title: "Agents: a quick recap"
+        subtitle: Each step to the right can do more, and it can also fail in more ways.
+        alone:
+          bullets:
+            - This game asks when a practice needs an agent and how you keep one running.
+        cards:
+          - tag: "1"
+            tone: sky
+            title: A language model
+            text: "It answers one prompt at a time from what it learned in training, and it cannot look anything up."
+            points: ["Example: it drafts an impression from the findings."]
+          - tag: "2"
+            tone: sun
+            title: A model with tools
+            text: "It can retrieve a document or use a calculator, but a developer fixed the order of its steps in advance."
+            points: ["Example: it answers a contrast question from the local policy."]
+          - tag: "3"
+            tone: go
+            title: An agent
+            text: "You give it a goal. It makes a plan, calls tools, reads what comes back and decides what to do next."
+            points: ["Example: a coding assistant reads an error, edits the file and runs the tests again."]
+          - tag: "4"
+            tone: lav
+            title: Several agents
+            text: "They hand work to each other, so they can do more, and every handoff is one more place where things can go wrong."
+            points: ["Example: one agent drafts a report and a second checks it against the source."]
+        bullets:
+          - Lab 01 built an agent this morning. This lab asks when you need one and how you keep it running.
+        notes: >-
+          Take thirty seconds. The four boxes follow the first table of our Radiology AI
+          article: foundational models, augmented models, agents and multiagent systems. Point
+          to Lab 01 for the basics. None of the examples is a problem of the game, and that is
+          on purpose.
+
+      - id: s-intro-03
+        layout: cards
+        title: You are the new AI director
+        subtitle: Everyone at your practice wants AI to fix something, and the partners will pay for one agent project.
+        cards:
+          - system: b
+            tag: Your practice
+            title: RadFreaks
+            text: "RadFreaks is a private practice. Twelve radiologists read for three community hospitals and two imaging centers, day and night."
+            points:
+              - "It reads 184,000 studies a year."
+          - tag: Your job
+            tone: sun
+            title: Find out what is real
+            text: "Seven problems are waiting on your desk, each with a loud voice behind it. Some are real, and some only sound real."
+            points:
+              - "You can interview, pull data, audit and observe."
+          - tag: The prize
+            tone: go
+            title: One agent project
+            text: "The partners will fund one project. You pick the problem, you build the system, and then you keep it running for a year."
+        bullets:
+          - Everyone in this room runs the same practice, and you all compete on one leaderboard.
+        alone:
+          bullets:
+            - On your own there is nobody to race, so your points only tell you how you did.
+        notes: >-
+          Say that everyone is the AI director of the same practice, so neighbours can talk
+          about what they find. Each person still plays for their own score.
+
+      - id: s-intro-04
+        layout: cards
+        title: Three phases, 1,000 points each
+        cards:
+          - tag: Phase 1
+            tone: sky
+            title: Finding the right problem
+            text: "You investigate your practice and decide which problems are real, and what each one needs."
+          - tag: Phase 2
+            tone: sun
+            title: Designing and developing an agentic system
+            text: "You design a system for the one problem that needs an agent, test it on real cases and improve it."
+          - tag: Phase 3
+            tone: go
+            title: Maintaining an agentic system
+            text: "Your system goes live, and you keep it working through a year in which the world around it keeps changing."
+        bullets:
+          - We talk for a few minutes after each phase, and the leaderboard stays on the screen the whole time.
+        alone:
+          bullets:
+            - A few slides follow each phase. They show what was right and why.
+        notes: >-
+          Do not explain the phases in depth here. Each one opens with its own slide and its
+          own letter from the managing partner.
+
+      - id: s-phase-1
+        layout: phase
+        kicker: Phase 1
+        title: Finding the right problem
+        subtitle: Before anyone builds anything, somebody has to find out which problems are real.
+        notes: >-
+          Just name the phase and move on to the next slide, which says how it is played.
+
+      - id: s-intro-05
+        layout: cards
+        title: How Phase 1 works
+        subtitle: Your managing partner hands you seven requests for AI. Where does each one belong?
+        cards:
+          - tone: lav
+            title: Not a problem
+            text: "The numbers do not back the complaint, or the practice has already solved it."
+            points: ["Example: a complaint about two cases a year."]
+          - tone: sky
+            title: No AI
+            text: "A change in staffing, process or policy fixes it, or a rule that you can write down."
+            points: ["Example: a second porter on the evening shift."]
+          - tone: sun
+            title: One model
+            text: "There is one well-defined task, and it is the same for every case."
+            points: ["Example: estimating bone age on a hand radiograph."]
+          - tone: go
+            title: Agentic
+            text: "The work takes several steps, and each step depends on what the last one found."
+            points: ["Example: reconciling medications across three record systems."]
+        bullets:
+          - "**Three bandwidth blocks do not mean three investigations.** The blocks come back when one ends."
+          - Trust what you can measure more than what people tell you. Fewer investigations for the same answers earn extra points.
+        notes: >-
+          This is the last slide before the phase. The four boxes are the four classes that
+          the players sort into, in the order they see them. None of the examples is a problem
+          of the game. Press Next on the stage controls to start Phase 1.
+
+  - id: help-1
+    title: After Phase 1
+    stage: break.planning
+    slides:
+      - id: s-help1-01
+        layout: cards
+        title: Phase 1 recap
+        subtitle: Here are three questions to ask before anyone builds an agent.
+        cards:
+          - tag: "1"
+            tone: lav
+            title: "Is the problem real here?"
+            text: "One loud complaint is one person's view. Count how often it happens first, and compare that with a yardstick."
+            points: [Two of your seven problems were not real.]
+          - tag: "2"
+            tone: sky
+            title: "What is the least it needs?"
+            text: "Try a change of process first, then a rule, then one model. Use the simplest thing that solves the problem."
+            points: [Four problems needed no agent.]
+          - tag: "3"
+            tone: go
+            title: "Does it need an agent?"
+            text: "It does only when the work takes several steps and nobody can write the path down in advance."
+            points: [One problem did.]
+        bullets:
+          - Measure how things work today before you build, because that is what your system has to beat.
+        notes: >-
+          These slides take about four minutes. The three questions come from Tip 1 and
+          Tip 3 of our RadioGraphics article and from the passage on overcomplication in our
+          Radiology AI article. The next three slides take one question each, with the
+          problems of the game as examples.
+
+      - id: s-help1-02
+        layout: cards
+        title: "1. Is the problem real here?"
+        subtitle: Two complaints were loud, and the numbers did not back either of them.
+        cards:
+          - tone: lav
+            tag: Not real
+            title: ED reports take too long
+            text: "The turnaround time is under its target by day and by night, and it has not changed in two years."
+            points: ["The part that was true, bleeds that wait at night, turned out to be a different problem."]
+          - tone: lav
+            tag: Not real
+            title: MRI patients do not show up
+            text: "A text reminder had already cut the no-shows by two thirds, and the practice now does better than the region."
+            points: [A model would have to beat a no-show rate of 4 percent.]
+        bullets:
+          - A loud voice can be right about one detail and wrong about the problem, so count before you believe it.
+        notes: >-
+          These are the two problems that were not real. Never show this slide before Phase 1
+          has closed. Ask who trusted the ED director. On this slide and the next two, a box
+          has the color of its class, the same colors as on the slide that opened Phase 1.
+
+      - id: s-help1-03
+        layout: cards
+        title: "2. What is the least it needs?"
+        subtitle: Three problems were real, and each one was solved by the smallest thing that works.
+        cards:
+          - tone: sky
+            tag: No AI
+            title: The reading room phone never stops
+            text: "Four calls in five did not need a radiologist. Most asked whether a scan had been read."
+            points: ["A clerk solved it for half the price of a voice assistant."]
+          - tone: sun
+            tag: One model
+            title: Patients cannot understand their reports
+            text: "A glossary did not help. One language model does it from the signed report alone."
+            points: [No message needed anything from the chart.]
+          - tone: sun
+            tag: One model
+            title: Brain bleeds wait at night
+            text: "Nothing on the order tells a bleed from a normal scan, so a model has to read the images."
+            points: ["One head CT in 18 showed a bleed."]
+        bullets:
+          - A model earned its place only where the simpler answer had been tried and had not been enough.
+        notes: >-
+          One problem needed no AI and two needed one model. This slide gives away answers of
+          Phase 1. If someone argues that a voice assistant could take the phone, agree: it
+          could. The clerk did it for half the price, with nothing to connect and nothing new
+          to watch.
+
+      - id: s-help1-04
+        layout: cards
+        title: "3. Does it need an agent?"
+        subtitle: In two problems a follow-up scan does not happen. They look alike, and only one needed an agent.
+        cards:
+          - tone: go
+            tag: Agentic
+            title: Nodule follow-ups fall through
+            text: "Every patient needs a different chase. The older scans sit in other hospitals, and each step depends on what the last one found."
+            points: [Reminder letters to everyone were wrong for a third of the patients.]
+          - tone: sky
+            tag: No AI
+            title: Screening patients do not come back
+            text: "Every lung screening patient has the same next step, a scan in twelve months, and the date is already on file. A recall letter is enough."
+            points: ["Our own mammography program mails such a letter, and 84 percent come back."]
+        bullets:
+          - Ask whether you could write the path down in advance. If you can, a rule or one model will do.
+        notes: >-
+          This slide names the agent project, so never show it before the phase has closed.
+          The screening problem is about lung screening patients who miss their yearly scan.
+          The practice already solves the same thing in mammography with a recall letter,
+          which is why it needs no AI. Ask a player who found the agent project what gave it
+          away.
+
+      - id: s-help1-05
+        title: How the room sorted the problems
+        bullets:
+          - The chart on the left shows how often the room put the problems of each class in the right place.
+          - The chart on the right takes the seven problems one at a time.
+          - The shortest bar is the problem that misled this room the most.
+        alone:
+          title: How you sorted the problems
+          bullets:
+            - The chart on the left shows how many problems of each class you put in the right place.
+            - The chart on the right takes the seven problems one at a time.
+            - An empty bar is a problem you put in the wrong class.
+        live_stat: [sorting_by_class, sorting_by_problem]
+        notes: >-
+          Read the shortest bar on the right aloud and ask one or two people what misled them.
+          Do not name any player. Before Phase 1 is scored both charts show empty frames with
+          a line that says so. In a single-player game the charts show that one player.
+
+      - id: s-phase-2
+        layout: phase
+        kicker: Phase 2
+        title: Designing and developing an agentic system
+        subtitle: Everyone now designs a system for the same problem, the nodule follow-ups that fall through.
+        alone:
+          subtitle: You now design a system for one problem, the nodule follow-ups that fall through.
+        notes: >-
+          Name the phase. The next two slides say why designing the system is the hard part,
+          and the five after them walk through the board.
+
+      - id: s-help1-06
+        title: Why agentic system design?
+        image: slides/why-system-design.png
+        bullets:
+          - Many sources feed an agentic system, and it often produces more than one kind of result.
+          - One or more agents sit in between and work through many steps and decisions.
+          - That makes choosing how to build the system harder than building a single model.
+        notes: >-
+          An agentic system usually has several sources coming in and sometimes several kinds
+          of result going out, with one or more agents in between to connect them. The work
+          has many steps and many points of decision, so deciding how to build the system is
+          harder than building one model.
+        source: [KH-WORKFLOWS, RG-T10]
+
+      - id: s-help1-07
+        title: System thinking now outweighs coding
+        image: slides/system-thinking.png
+        bullets:
+          - A chatbot can write the code that you ask it for.
+          - Nobody knows your system better than you, so nobody can tell you which exact system to ask for.
+          - A poorly designed system can fail even when every line of its code is right.
+        notes: >-
+          Say the reasons aloud. Chatbots write code for us today, so coding is no longer the
+          hard part. Nobody knows your practice, your data and your people as you do, so the
+          design is yours. And if the system is not designed well, it can fail even when
+          everything you had in mind is coded correctly.
+        source: [RG-T1, RG-T10]
+
+      - id: s-help1-08
+        layout: shot
+        title: Your system is a map
+        image: slides/game-board.png
+        bullets:
+          - You draw your system as a map, and the work moves from left to right.
+          - The sources on the left are where a patient's data lives. Some stay locked until your developers connect them.
+          - The follow-up plan on the right is what the system has to deliver.
+        notes: >-
+          Point at the three columns of the screen: the actions on the left, the map in the
+          middle and the toolbox on the right. The map is free. A tile may stand in any cell.
+
+      - id: s-help1-09
+        layout: shot
+        title: Operators and tools go on the map
+        image: slides/game-toolbox.png
+        images: [slides/game-tiles.png]
+        bullets:
+          - Pick an operator or a tool in the toolbox, then click an empty cell.
+          - Operators are people and AI agents. They can search and use judgment, while a tool does one fixed job.
+          - "An AI agent needs three things from you: a **model**, a **place to run** and a **prompt**."
+        notes: >-
+          The toolbox starts small. More tools, models and places appear as the team learns,
+          builds and buys. On the small picture the agent tile shows its model, where it runs
+          and its prompt, one under the other.
+
+      - id: s-help1-10
+        layout: shot
+        title: Lines decide who reads what
+        image: slides/game-line-being-drawn.png
+        bullets:
+          - Drag from the dot on one tile to another tile to draw a line. Two clicks do the same.
+          - A line from a source lets that tile read it. A line between two tiles hands the work on.
+          - The last line goes to the follow-up plan. A radiologist must check every plan first, in three minutes a patient.
+        notes: >-
+          The picture shows a line half drawn: the source is chosen, and the board marks where
+          the line may end. Say that every plan has to pass a radiologist on its way out, and
+          that she can check a prepared plan in her three minutes but cannot do the searching.
+
+      - id: s-help1-11
+        layout: shot
+        title: What every action costs
+        image: slides/game-actions.png
+        bullets:
+          - "Your team can learn, build, buy and negotiate. Every action costs **money**, **developers** and **time**."
+          - What your team learns, builds and buys puts new tools, models and sources on your board.
+          - "You have **100,000 dollars** and **three developers**, and that will not pay for everything."
+        notes: >-
+          Under each action stand its three costs: thousands of dollars, the developers it
+          keeps busy and the seconds it takes. A developer is free again when the action ends.
+          Money that is left over goes with you into Phase 3.
+
+      - id: s-help1-12
+        layout: shot
+        title: Validate, read the result, improve
+        image: slides/game-validation.png
+        bullets:
+          - Validate tests your map on four hundred earlier patients whose right plan is already known.
+          - You get your accuracy, one patient your map got wrong, and a hint about what to try next.
+          - Your first validation is free and you have six more. Your best map is the one that counts.
+          - The phase opens with a short tour and a guided first build. Please follow them.
+        notes: >-
+          This takes one minute. The score of this phase is the accuracy of the best map a
+          player validates. Tell them to build something small first, validate it, read what
+          went wrong and improve. Tell them to follow the tutorial on the screen, and then
+          start Phase 2.
+
+  - id: help-2
+    title: After Phase 2
+    stage: break.development
+    slides:
+      - id: s-help2-01
+        layout: cards
+        title: What the good maps had in common
+        cards:
+          - tag: "1"
+            tone: sky
+            title: An agent for the open-ended part
+            text: "The good maps gave an agent only the work whose path changes from one patient to the next."
+          - tag: "2"
+            tone: sun
+            title: Tools for the well-defined parts
+            text: "A job with one clear answer, such as measuring a nodule or matching a patient, went to a tool built for it."
+            points: ["Tip 5 of our RadioGraphics article says to hand well-defined subtasks to tools."]
+          - tag: "3"
+            tone: lav
+            title: Little to read for the agent that decides
+            text: "Every line gives an agent more to read. The agent that decided on the plan did worse when too much came in."
+            points: ["Tip 10 says that every agent, tool and handoff has to earn its place."]
+          - tag: "4"
+            tone: go
+            title: A person who checks
+            text: "A radiologist can check a prepared plan in minutes. Nobody has the time to work out every case alone."
+        bullets:
+          - The good maps split the gathering from the deciding, and a person checked the result.
+        notes: >-
+          This slide gives away answers of Phase 2, so show it only after the phase has
+          closed. Ask one player with a high score what their map looked like, and one whose
+          accuracy jumped between two validations what they changed. Do not talk yet about
+          what a map costs to run or where the models run. The room finds that out in Phase 3.
+        source: [RG-T1, RG-T5, RG-T10, KH-HUMAN]
+
+      - id: s-help2-02
+        layout: cards
+        title: A precise prompt beats a long one
+        subtitle: Your developers tried four ways to write a prompt, and each one did something different.
+        cards:
+          - tag: One line
+            tone: rose
+            title: The agent had to guess
+            text: "The prompt did not say when the job was done, or what to do when a case did not fit."
+          - tag: Everything we know
+            tone: rose
+            title: The task got buried
+            text: "The two sentences that mattered were lost among pages of background."
+          - tag: Numbered steps
+            tone: sky
+            title: Good for an agent that searches
+            text: "A list of steps kept the searching agent on track. The agent that decides followed the same list straight past an exception."
+          - tag: "Goal, limits, ask"
+            tone: go
+            title: Good for an agent that decides
+            text: "This prompt gives the goal, says what the agent must not do, and tells it when to stop and ask a person."
+            points: ["This is tip 4 of our RadioGraphics article."]
+        bullets:
+          - The best prompt depends on the agent's job, so two agents on one map may need two different prompts.
+        notes: >-
+          This slide gives away answers of Phase 2. The tags are the four prompts of the game.
+          The fourth box is tip 4 of the RadioGraphics article: goals, constraints and a rule
+          for when to escalate to a person.
+        source: [RG-T4]
+
+      - id: s-help2-03
+        layout: cards
+        title: The hard truths of system design
+        cards:
+          - tag: "1"
+            tone: sky
+            title: A design is quick, and testing it is slow
+            text: "You can sketch a design in minutes. To learn whether it works you need test cases, several runs and patience."
+            points: ["You can try one model on a few images and see at once. A whole system takes longer."]
+          - tag: "2"
+            tone: sun
+            title: Every choice is yours to make
+            text: "You decide between one agent and several, between this tool and that one, and where a person steps in."
+          - tag: "3"
+            tone: lav
+            title: A system needs things around it
+            text: "The more a system does, the more it depends on connections, compute and agreements."
+            points: ["When something is missing, you buy it, negotiate for it or work around it for a while."]
+        bullets:
+          - Drawing the map was the quick part. Knowing that it works and providing what it needs took the time.
+        notes: >-
+          This sums up Phase 2. It is easy to come up with a design. Evaluating it is harder
+          and takes time, because a system is not a model that you run on a few images and
+          judge at once. You also have many choices: one agent or several, one tool or
+          another, a person in the loop and where. And the more involved the system, the more
+          it depends on infrastructure. If that is not in place, it is your job to provide it.
+          You buy it, you negotiate with others in your institution, or you find a temporary
+          way around it.
+        source: [RG-T2, RG-T3, RG-T10, KH-TECH]
+
+      - id: s-phase-3
+        layout: phase
+        kicker: Phase 3
+        title: Maintaining an agentic system
+        subtitle: Your system went live on January 1, and now it has to keep working for a whole year.
+        notes: >-
+          Whatever you build, you also have to maintain. It has to keep performing on real
+          patients, and it has to be worth what it costs. In Phase 3 the players decide which
+          of their systems is in service and what they repair or improve along the way. The
+          score is how the whole year went.
+        source: [RG-T8, RG-T9, KH-ROAD4]
+
+      - id: s-help2-04
+        title: Three minutes are two months
+        image: slides/year-in-service.png
+        bullets:
+          - The year 2027 runs in six periods of two months, and each one takes three minutes.
+          - At the end of every period you get a report on the system that was in service.
+          - Between two reports you can change your map, validate it and put the new system in service.
+        notes: >-
+          Fifteen minutes of play are the whole of 2027. Whatever is in service when a period
+          ends is what the next report is about. If a player changes nothing, the system keeps
+          running as it is.
+
+      - id: s-help2-05
+        layout: shot
+        title: The report and its bill
+        image: slides/game-report.png
+        bullets:
+          - A report gives you validity, reliability and the score of those two months.
+          - Validity is the share of plans that were right. Reliability is the share of plans that came out at all.
+          - Below them is the bill for running your system, and it is paid from your account.
+        notes: >-
+          A validation still uses last year's four hundred test patients. A report is about
+          this year's patients. The bill lists what the system cost to run in those two
+          months. An account that falls below zero cannot buy anything until it is positive
+          again.
+
+      - id: s-help2-06
+        layout: shot
+        title: Your own system, or the proposed one
+        image: slides/game-your-maps.png
+        bullets:
+          - Every map you validate joins your list as System 1, System 2 and so on.
+          - You can keep running one of your own, or take the proposed system with the button under the list.
+          - An outside group designed and validated it, and it performs decently.
+          - If you take it, you pay for whatever it needs that you have not bought. You can always go back.
+        notes: >-
+          The sheet lists what the proposed system would buy and what that costs before the
+          player takes it. For somebody who built nothing in Phase 2 that is 61,000 dollars.
+          A player whose own systems are weak should take it if their account allows. Once
+          taken, it gets the next number in the player's list.
+
+      - id: s-help2-07
+        layout: shot
+        title: People will write to you
+        image: slides/game-letter.png
+        bullets:
+          - Things change around your system during the year, and people at the practice will write to you about them.
+          - Each letter opens in its own window. Please read it, because it usually tells you what to look at.
+          - New actions let you look into a problem and repair it.
+          - Your score is how well the system worked over the year, minus what you spent.
+        notes: >-
+          This takes one minute for the four slides. Do not give away anything about what will
+          change. Tell them to follow the tutorial on the screen, and then start Phase 3.
+
+  - id: help-3
+    title: After Phase 3
+    stage: break.maintaining
+    slides:
+      - id: s-help3-01
+        title: A system has a lifetime
+        image: slides/lifetime-forces.png
+        bullets:
+          - Going live is where the work on a system starts.
+          - Data, vendors, models and prices keep changing around it.
+          - Your test set stays the same, while the patients it was drawn from keep changing.
+        notes: >-
+          This slide is about the lifetime of an agentic system: what can happen to it from
+          outside, and which outside factors act on how it performs. The next slides take them
+          one by one. They say what happened in Phase 3, so show them only after the phase has
+          closed.
+        source: [RG-T8, KH-PITFALLS, KH-ROAD4]
+
+      - id: s-help3-02
+        title: Data shift and drift
+        image: slides/drift-behind-agent.png
+        bullets:
+          - An agent depends on models and tools, and each of them can drift on its own.
+          - You only talk to the agent, so a part behind it can go stale without any error.
+          - In the game, two hospitals changed their scanners and the measurement model kept answering as if nothing had happened.
+          - Watch what goes into your system as closely as what comes out.
+        notes: >-
+          Sometimes you are lucky and depend on one model, as in our example. Often you depend
+          on several, all of them tools in the hands of the agent, and each can go wrong in
+          its own way. You have to stay on top of all of them. The agent is the only part you
+          talk to, and that tells you nothing about whether the parts behind it are still
+          valid. Ask who looked into the incoming data, and when.
+        source: [RG-T8, RG-T7, KH-PITFALLS]
+
+      - id: s-help3-03
+        title: Reliability falls as complexity grows
+        image: slides/reliability-complexity.png
+        bullets:
+          - Validity is how often the system is right. Reliability is how often it gives an answer at all.
+          - In an agentic system, reliability is a direct function of complexity.
+          - Every agent, tool and connection you add is one more part that can fail.
+          - ShallowSeek 2.0 scored higher on the test set and got stuck far more often in service.
+        notes: >-
+          The picture shows four maps of the game and how often a plan came out of each one.
+          A radiologist alone never stops. One agent stops now and then. A map with agents
+          everywhere lost more than a quarter of its plans. A system can work perfectly once
+          or twice and still not hold up when the cases get messier than they were in
+          development. Ask who switched to ShallowSeek 2.0, and who tried it on their own
+          cases first.
+        source: [RG-T7, RG-T8, RG-T10]
+
+      - id: s-help3-04
+        layout: cards
+        title: What helps a system hold up
+        cards:
+          - tone: go
+            title: MCP
+            text: "The Model Context Protocol is one standard connector between an agent and your systems. When a vendor changes something, you fix it in one place."
+            points: ["In the game: the PACS and EHR upgrade in September."]
+          - tone: sky
+            title: Skills
+            text: "A skill is a tested set of instructions that an agent loads only when a task calls for it, which makes its behavior steadier."
+            points: ["In the game: skills for your agents."]
+          - tone: sun
+            title: Structured output
+            text: "The model has to answer in a fixed set of fields, so the next step can check the answer and does not have to guess."
+            points: ["In the game: your agents already hand their work on this way."]
+          - tone: lav
+            title: The right tool
+            text: "A fixed job goes to a tool that was built for it, and the agent keeps the part that needs judgment."
+            points: ["In the game: the measurement model and patient matching."]
+        bullets:
+          - An agent is the part that fails most often, and each of these leaves it less to get wrong.
+        notes: >-
+          These are the things you can rely on to make the whole system steadier. Give each
+          one a line or two. The PACS and EHR upgrade is the example for MCP: the connections
+          that the developers wrote by hand broke, and the standard connector absorbed the
+          change.
+        source: [RG-T4, RG-T5, RG-T10, KH-TECH]
+
+      - id: s-help3-05
+        title: Cost against performance
+        image: slides/cost-iceberg.png
+        bullets:
+          - A system that performs well still has to cost what the practice can afford.
+          - What you pay to build it is the small part. The bills for running it come every month.
+          - Know what every part of your system costs a month before you put it in service.
+        notes: >-
+          Even when a system performs within range, its cost has to be reasonable. It is easy
+          to make choices at the start that avoid the larger payments and still give a system
+          that works. Those choices come back later as bills. The next slide takes the largest
+          of them, which is where the models run.
+        source: [RG-T9, KH-COST]
+
+      - id: s-help3-06
+        title: A word on compute
+        image: slides/compute-year.png
+        bullets:
+          - Your own hardware costs the most to buy and the least over a year. Cloud GPUs cost the most.
+          - Before you use an outside API, think very hard about patient confidentiality and HIPAA.
+          - You also depend on a service whose behavior and price you do not control.
+        notes: >-
+          The bill of your own hardware never moves, while Jenson AI tripled its prices in
+          September. The picture shows what the same system had cost by each month, to buy and to run,
+          on the three places to run its models. Over the year that was 94,000 dollars on our
+          own GPU cluster, 110,000 on the Jenson private link and 141,000 on cloud GPUs. Local
+          hardware outperforms cloud GPUs in the long run.
+          With an outside provider there are two things to think about. The first is patient
+          confidentiality and HIPAA: know which data goes through which API, and under which
+          agreement. The second is that you build your whole system around a service that can
+          change its behavior and its price without asking you.
+        source: [RG-T9, KH-COST, RG-SAFETY]
+
+      # The leaderboard of the whole game, so that the facilitator can call the winners in the
+      # room (Pouria, 2026-11-27, evening). The names come from the game: ten players, the first
+      # three large. It is the last slide before the closing (Pouria: before the closing, and not
+      # right after the phase). Phase 3 is scored by then, so the standings are final.
+      - id: s-help3-top
+        layout: standings
+        title: The top ten
+        subtitle: These are the total points over the three phases.
+        alone:
+          title: Your total
+          subtitle: These are your points over the three phases.
+        standings: {rows: 10, highlight: 3}
+        notes: >-
+          Call the first three by name and ask them to stand. Ask the winner, in one sentence,
+          which decision of the year paid off most. The same podium comes back at the very end
+          with everybody's own report card.
+
+  - id: closing
+    title: Closing
+    stage: reflection
+    slides:
+      - id: s-close-01
+        layout: cards
+        title: Three things to take home
+        cards:
+          - tag: "1"
+            tone: sky
+            title: Ask whether it needs an agent
+            text: "Check that the problem is real, then use the simplest thing that solves it. Few problems need an agent."
+            points: ["In Phase 1, one problem in seven did."]
+          - tag: "2"
+            tone: sun
+            title: Design the whole system
+            text: "Give the fixed jobs to tools, keep the agent for the part that needs judgment, and have a person check the result."
+            points: ["In Phase 2, the agent that had less to read decided better."]
+          - tag: "3"
+            tone: go
+            title: Plan to keep it running
+            text: "Watch what goes into the system, repair what breaks, and count what it costs over the whole year."
+            points: ["In Phase 3, the system with the best test score did not always have the best year."]
+        notes: >-
+          There is one line for each phase of the game. Then ask a volunteer what they would
+          do differently in their own department.
+        source: [RG-T1, RG-T5, RG-T8]
+
+      - id: s-close-02
+        layout: figures
+        title: The articles behind this lab
+        figures:
+          - image: slides/faghani-2025.png
+            title: "Uncover This Tech Term: Agentic Artificial Intelligence in Radiology"
+            caption: "Faghani S, Moassefi M, Rouzrokh P, Khosravi B, Erickson BJ. Korean Journal of Radiology 2025"
+          - image: slides/khosravi-2026.png
+            title: "Agentic AI in Radiology: Evolution from Large Language Models to Future Clinical Integration"
+            caption: "Khosravi B, Rouzrokh P, Akinci D'Antonoli T, et al. Radiology: Artificial Intelligence 2026"
+          - tone: sun
+            mark: "RadioGraphics, in press"
+            title: "Agentic AI in Radiology: A Practical Framework for Planning, Operating, and Evaluating Agentic Workflows"
+            caption: "Rouzrokh P, Rouzrokh P, Khosravi B, Faghani S, Moassefi M, Shariatnia M, Erickson BJ. RadioGraphics, in press"
+        notes: >-
+          Give people a moment to take a picture. The third article is accepted at
+          RadioGraphics and not yet published. Its first two authors, Parsa Rouzrokh and
+          Pouria Rouzrokh, share first authorship. It gets its title page here when it is out.
+
+      - id: s-close-03
+        layout: closing
+        title: Thank you
+        subtitle: "Keep playing for one month after RSNA. **radagents.tech**"
+        alone:
+          subtitle: "You can play again whenever you like. **radagents.tech**"
+          qr: false
+        solo_passcode: "Use the passcode {passcode} to play on your own."
+        qr: {show: link, url: "https://docs.google.com/forms/d/e/1FAIpQLSebaB_5ezOlX2GxAC_aJYVBFjrjBgEcCg9ofouv49Y6rvlnxg/viewform", label: Tell us how it went}
+        notes: >-
+          The QR code opens the attendee feedback form of the Deep Learning Labs, the same
+          form as in the README of the labs. The passcode on the slide is the one that a
+          single-player game asks for at that moment, as set in the "Single player" panel of
+          the console, and the line is left out while anybody may play. Pouria says the rest
+          himself. Then show the winners.

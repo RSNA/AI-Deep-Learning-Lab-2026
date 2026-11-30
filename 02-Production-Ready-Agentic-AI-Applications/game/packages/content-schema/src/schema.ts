@@ -710,6 +710,13 @@ export const DeckSlide = W({
    * pack never holds it. While single-player games ask for no passcode the sentence is left out.
    */
   solo_passcode: Text.refine((t) => t.includes('{passcode}'), 'solo_passcode needs {passcode} where the passcode goes').optional(),
+  /**
+   * What a single-player game shows in place of the same fields of this slide (section 10.9). A
+   * player on their own has no room to join and nobody to hand a form to, so a slide that speaks
+   * to the room can say something else to them. `qr: false` leaves the code of the slide out. A
+   * code that shows where the room joins is left out of a single-player game in any case.
+   */
+  alone: W({ title: Text.optional(), subtitle: Text.optional(), bullets: z.array(Text).optional(), qr: z.literal(false).optional() }).optional(),
   /** Lines to read later, such as the articles behind the session. */
   references: z.array(Text).max(6).optional(),
   image: z.string().optional(),

@@ -8,10 +8,10 @@ import { ReportCardPanel } from '../card/ReportCard.tsx'
 import { CARD } from '../card/copy.ts'
 import { ThemeButton } from '../components/ui.tsx'
 import { COPY, PHASE_NUMBER } from '../copy.ts'
-import { api } from '../lib/net.ts'
+import { api, sessionResults, standalone } from '../lib/net.ts'
 import { usePlayer } from '../lib/player.ts'
 import { store, type KeptResult } from '../lib/storage.ts'
-import { TownStrip } from './Join.tsx'
+import { TownStrip } from '../components/town.tsx'
 import { Looked } from './Play.tsx'
 import { GameList, useGames } from './Start.tsx'
 
@@ -48,6 +48,10 @@ export function ResultPage({ code, go }: { code: string | null; go: (path: strin
   const [rejoinCode, setRejoinCode] = useState('')
   const [form, setForm] = useState(!mine)
   const { games, kept: list } = useGames()
+  const alone = standalone()
+  // The standalone game keeps its games in the browser, and asks for codes only where the site
+  // keeps results of a session that ran with a facilitator: at once for a link that names one.
+  const [lookup, setLookup] = useState(() => alone && sessionResults() && !!code && !mine)
 
   const look = useCallback(async (ask: Ask, quiet: boolean) => {
     setBusy(true)
@@ -107,7 +111,8 @@ export function ResultPage({ code, go }: { code: string | null; go: (path: strin
           </section>
         )}
         {card && <ReportCardPanel card={card} />}
-        {form && (
+        {form && alone && !lookup && !busy && <p className="muted" role="status" style={{ fontSize: 16 }}>{CARD.notHere}</p>}
+        {form && (!alone || lookup) && (
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p className="muted" style={{ fontSize: 16 }}>{CARD.pageIntro}</p>
             <label className="lbl" htmlFor="rs-session">{CARD.session}</label>
@@ -131,7 +136,8 @@ export function ResultPage({ code, go }: { code: string | null; go: (path: strin
           </section>
         )}
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          {card && !form && <button type="button" className="linkbtn" onClick={() => { setForm(true); setSession(''); setRejoinCode('') }}>{CARD.another}</button>}
+          {alone && sessionResults() && !lookup && <button type="button" className="linkbtn" onClick={() => { setLookup(true); setForm(true); setCard(null) }}>{CARD.fromSession}</button>}
+          {card && !form && !alone && <button type="button" className="linkbtn" onClick={() => { setForm(true); setSession(''); setRejoinCode('') }}>{CARD.another}</button>}
           <button type="button" className="linkbtn" onClick={() => go('/home')}>{COPY.backToStart}</button>
         </div>
       </main>

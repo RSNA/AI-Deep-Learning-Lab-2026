@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 import type { ReportCard, ReportCardPhase } from '@lab02/protocol'
 import { Avatar } from '../components/ui.tsx'
 import { store } from '../lib/storage.ts'
+import { standalone } from '../lib/net.ts'
 import { CARD } from './copy.ts'
 
 const one = (x: number | null) => (x === null ? '–' : (Math.round(10 * x) / 10).toFixed(1))
@@ -98,7 +99,7 @@ export function CardBody({ card, paper = false }: { card: ReportCard; paper?: bo
             </ul>
           </section>
         )}
-        {paper && <p className="muted rc-foot">{CARD.printedFrom(location.host)}{resultPath(card)} · {card.practice.rejoinCode}</p>}
+        {paper && <p className="muted rc-foot">{standalone() ? CARD.printedFrom(location.host) : `${CARD.printedFrom(location.host)}${resultPath(card)} · ${card.practice.rejoinCode}`}</p>}
       </div>
     </article>
   )
@@ -128,6 +129,7 @@ export function ReportCardPanel({ card }: { card: ReportCard }) {
     store.keepResult({ session: card.session.code, label: card.session.label, name: card.practice.name, rejoinCode: card.practice.rejoinCode })
   }, [card.session.code, card.session.label, card.practice.name, card.practice.rejoinCode])
   const link = `${location.origin}${resultPath(card)}`
+  const alone = standalone()
   const copy = () => {
     void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) }, () => undefined)
   }
@@ -135,14 +137,19 @@ export function ReportCardPanel({ card }: { card: ReportCard }) {
     <>
       <CardBody card={card} />
       <section className="panel rc-keep">
-        <div className="panel-head sky">{CARD.back}</div>
+        <div className="panel-head sky">{alone ? CARD.keep : CARD.back}</div>
         <div className="panel-body">
-          <div className="rc-linkrow">
-            <a className="rc-link" href={resultPath(card)}>{link.replace(/^https?:\/\//, '')}</a>
-            {/* A page that is not served over HTTPS has no clipboard: the link is there to be read. */}
-            {!!navigator.clipboard && <button type="button" className="btn small text" onClick={copy} aria-live="polite">{copied ? CARD.copied : CARD.copy}</button>}
-          </div>
-          <div className="hint">{CARD.backLine(card.practice.rejoinCode)}</div>
+          {/* The standalone game keeps a card in the browser that played it: no link brings it back anywhere else. */}
+          {alone ? <div className="hint">{CARD.keepLine}</div> : (
+            <>
+              <div className="rc-linkrow">
+                <a className="rc-link" href={resultPath(card)}>{link.replace(/^https?:\/\//, '')}</a>
+                {/* A page that is not served over HTTPS has no clipboard: the link is there to be read. */}
+                {!!navigator.clipboard && <button type="button" className="btn small text" onClick={copy} aria-live="polite">{copied ? CARD.copied : CARD.copy}</button>}
+              </div>
+              <div className="hint">{CARD.backLine(card.practice.rejoinCode)}</div>
+            </>
+          )}
           <div className="rc-linkrow">
             <button type="button" className="btn small text go" onClick={() => window.print()}>{CARD.save}</button>
             <span className="hint">{CARD.saveLine}</span>

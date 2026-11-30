@@ -1,0 +1,77 @@
+# System B: private radiology practice. One of two health systems (2026-11-18). Until then it
+# was a community hospital network. The folder keeps its slug.
+# Field definitions are in SCHEMA.md section 5.1.
+# The name and every person and number in this system are invented.
+
+id: b
+slug: b-community
+
+public:
+  name: RadFreaks
+  setting: RadFreaks is a private radiology practice. Its twelve radiologists read for three community hospitals and two outpatient imaging centers.
+  premise: >-
+    You are the new AI director of RadFreaks, a private radiology practice whose twelve
+    radiologists read for three community hospitals and two outpatient imaging centers, by day
+    and through the night. Everyone here has a problem they would like AI to fix, and the
+    partners will pay for exactly one agent project. Your job is to find out which problems are
+    real, what each one needs, and which one deserves the agent.
+  practice_profile:                 # shown in the reading room
+    - {label: Radiologists, value: 12}
+    - {label: Sites, value: "3 hospitals, 2 imaging centers"}
+    - {label: Studies per year, value: "184,000"}
+    - {label: Chest CTs per year, value: "9,400"}
+    - {label: Lung screening patients, value: "1,150"}
+    - {label: Overnight cover, value: "1 radiologist, 11 pm to 7 am"}
+  baseline:                         # the numbers the practice already knows about itself
+    - {label: ED CT report target, value: 60, unit: minutes from scan to report}
+    - {label: Critical findings policy, value: 30, unit: minutes from scan to report}
+    - {label: MRI no-show rate in the region, value: 6, unit: percent}
+    - {label: Late lung cancer diagnoses under review, value: 2, unit: in three years}
+  cast: [b-chair, b-senior, b-night-rad, b-ed-director, b-developer, b-manager, b-navigator, b-mri-tech, b-consultant, b-pacs-admin, b-vendor]
+
+key:
+  flagship_problem: b-p-05
+  summary: >-
+    Two problems here look alike, because in both a follow-up scan does not happen. Screening
+    returns follow one fixed rule (twelve months after a clean scan), and the practice's own
+    mammography program shows that a recall letter is enough. Chance nodules need a different
+    chase for every patient, so they are the one problem whose path cannot be fixed in advance.
+    The loudest complaint (slow ED reports) is not supported by the data, and its true half is a
+    different problem. A bleed waits at night because nothing on the order tells it from a
+    normal scan, so a model has to look at the images. The phone needs the clerk it lost, the
+    no-shows were fixed by a text message, and the patients who cannot read their report need
+    one language model call on the signed report.
+  source: [RG-T1, RG-T2, RG-T3, RG-TAB2, KH-OVERCOMP]
+
+calibration:                        # raw-score anchors, SCHEMA.md section 10. All three are measured (2026-11-27): `provisional` is false,
+                                    # so that an event session can be opened on this pack.
+  # planning.floor is the mean of 20,000 random boards on this key (tools/render_key.py prints it).
+  planning:    {zero: 0, floor: 292, ceiling: 1000, provisional: false}
+  # development: raw is 1000 x accuracy. 280 of the 400 patients are routine, so no sensible map
+  # scores near zero. floor is the practice as it works today: a radiologist alone on today's CT
+  # order and our own PACS, with the guidelines she knows (69.3 percent, the example
+  # first-rad-alone). A first map with one agent scores 73 to 78 percent. ceiling is the best
+  # map found within the budget: the reference map with the vector index in place of the regex
+  # before the chart, and a few more lines into the radiologist (95.6 percent, 68 of 100). The
+  # reference map is 95.4 for 58 (prices of 2026-11-27, night). Measured on 2026-11-26 (Play check 3), after the mix of
+  # patients moved toward the chart (42 of 400, was 24), two kinds of patient were added and
+  # every price was set again. Pouria: there will be no second calibration.
+  # Measured again on 2026-11-28 (the last feedback): a model is paid for what it reads, our prior
+  # reports are a kind of source of their own, and the three text tools work on them, on the
+  # guidelines and on matched outside reports. The floor did not move (69.3). The best map found
+  # is the proposed system of the key with the vector index in place of the first regex and a few
+  # more lines into the radiologist (95.7 percent, 68 of 100). The proposed system is 95.3 for 58.
+  development: {zero: 0, floor: 693, ceiling: 957, provisional: false}
+  # maintaining: raw is 10 x the score of the year (the mean value of all periods less the
+  # money spent / 30). floor is a practice with no system all year (58.0). ceiling is the best
+  # year found by tools/maintain_balance.py --search: Map C (the reference map behind the MCP
+  # server) with skills for the agents developed in Phase 2, the AI calls hardened in the
+  # first round, and the measurement model retrained in the round its drift first shows
+  # (81.9). Measured on 2026-11-28 over the six periods of the year 2027 (five rounds of three
+  # minutes, Pouria after his own play), with the running costs and prices of 2026-11-27. It
+  # was 81.5 over eight periods. When a facilitator adds time the anchors stay: every period
+  # more costs a map its running cost, about a third of a point for a reference map, the
+  # same for all.
+  # Measured again on 2026-11-28 (the last feedback) with the proposed system of that day: the
+  # floor is 58.0 as before, and the best year found is 81.6 (it was 81.9).
+  maintaining: {zero: 0, floor: 580, ceiling: 816, provisional: false}

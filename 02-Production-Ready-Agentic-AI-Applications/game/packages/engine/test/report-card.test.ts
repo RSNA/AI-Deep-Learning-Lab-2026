@@ -101,6 +101,18 @@ describe('the report card', () => {
     expect(card.lines.some((l) => l.section === pack.reportCard!.sections[1]!.title)).toBe(true)
   })
 
+  it('counts the validations as the board of Phase 2 does: without the free ones', () => {
+    const s = played('winners')
+    const b = pack.systems[s.players.p1!.system]!.build!
+    const used = () => project.reportCard(s, pack, 'p1', 'ABC234', null)!.phases[1]!.facts.find((f) => f.label === 'Validations used')!.value
+    expect(b.validate.free).toBe(1)
+    expect(used()).toBe(`0 of ${b.validate.runs}`)
+    // Every validation the pack allows, with the free one before them: the card says six of six, never seven.
+    const dev = s.players.p1!.development!
+    dev.validations = Array.from({ length: b.validate.runs + 1 }, () => ({}) as (typeof dev.validations)[number])
+    expect(used()).toBe(`${b.validate.runs} of ${b.validate.runs}`)
+  })
+
   it('counts only the phases that were scored, and says so', () => {
     const s = played('break.planning')
     const card = project.reportCard(s, pack, 'p1', 'ABC234', null)!

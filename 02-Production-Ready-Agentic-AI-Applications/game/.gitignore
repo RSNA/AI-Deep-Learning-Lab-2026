@@ -18,9 +18,9 @@ test-results/
 playwright-report/
 coverage/
 
-# Private content must never be here. Only content-demo/ is tracked.
-/content/
-/content-private/
-/review/
-answer-key.html
 .e2e-data/
+
+# The standalone game: made by `npm run standalone:pack`
+packages/standalone/generated/
+.vercel
+.env*

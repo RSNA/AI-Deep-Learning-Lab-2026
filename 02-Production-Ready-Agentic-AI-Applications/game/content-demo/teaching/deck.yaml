@@ -19,6 +19,9 @@ sections:
           - {name: Ada Brook, role: Moderator}
           - {name: Noor Vale, role: Presenter}
         qr: {show: join, label: Join with your phone}
+        alone:
+          bullets:
+            - You play this one on your own, at your own pace.
         notes: Wait until most people have joined. Point at the code on the big screen.
       - id: welcome-2
         layout: cards
@@ -101,5 +104,6 @@ sections:
           - The Quiet Catalogue. A sample reference for the demo deck.
           - Shelves That Count. Another sample reference.
         qr: {show: link, label: Tell us how it went}
+        alone: {subtitle: Come back and play again whenever you like., qr: false}
         solo_passcode: "To play alone later, use the passcode {passcode}."
         notes: Two or three answers from the room, then the winners.

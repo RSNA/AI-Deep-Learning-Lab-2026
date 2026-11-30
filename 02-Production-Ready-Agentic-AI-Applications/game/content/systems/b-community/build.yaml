@@ -1,0 +1,2530 @@
+# System B, Phases 2 and 3: the canvas.
+# Field definitions are in SCHEMA.md section 5.4, which follows review/PHASE2_CANVAS_CONTRACT.md.
+# The map solves the follow-up of lung nodules found by chance (b-p-05).
+#
+# Sixth version, 2026-11-25, after Play check 2 (review/playcheck2_notes.md). Pouria played it
+# and could not tell what half of the board meant. What changed:
+# - Every item carries the name the field uses (patient identity
+#   matching, regex, MCP server, vector search, cloud GPUs), and its description is written
+#   to be read on hover: what it is, what it is good for, what it cannot do.
+# - No sensible map scores zero. 280 of the 400 patients are routine: the guideline interval
+#   stands whatever the older scans, the chart and the clinic say (Phase 1, b-i-05: the advice
+#   changed for 12 of 40 nodules). The nine kinds below them are the 120 for whom it changes.
+# - A radiologist knows the guideline by heart and a language model knows it roughly (`knows`),
+#   so the guideline and the web are reference sources, not looked up for every patient.
+# - A radiologist can decide from today's CT and our own PACS inside her 3 minutes. That map is
+#   the practice as it works today, and it is the first thing a player builds.
+# - CT images may go into an agent. It reads them poorly, and the validation shows it.
+# - Four new tools: a CT preprocessing pipeline and a records MCP server (`prepares`), a vector
+#   search index, and a text-to-speech reader that does nothing. Eighteen actions in place of
+#   nine: five to learn from, each with one hint, and three negotiations of which two fail.
+#
+# The story. This is an outpatient practice, and a chest CT waits on the worklist a day or two.
+# The system uses that time: when the radiologist opens the study, the nodules are compared
+# with every older scan and a follow-up plan is waiting, to sign into the report and to send to
+# the patient and their doctor. Our radiologists compare with what our own PACS shows while
+# they read. What sits in another hospital, in a chart or with the ordering doctor, nobody
+# chases, so the advice in the report is a first guess. It is right for seven patients in ten.
+#
+# Money is in thousands of dollars. A price of an action is paid once. `run` is money a month.
+# What costs money a month (Pouria, 2026-11-27, few and plain): the calls of the Jenson models
+# (`run` of a model, times the calls of the operator), the fee of the private link, the rent of
+# the cloud GPUs, power and upkeep of hardware of our own (`run_fixed` of a place), the vector
+# index and the access to the image exchange. Everything else runs for nothing, and no place
+# multiplies the price of a model.
+# Every number of quality is invented, tuned with tools/canvas_scoring.py, and never sent to a
+# browser. Ids carry the system prefix and a type code (SCHEMA.md section 1). Tile ids do not.
+# Ids are kept from the earlier versions (b-w-nurse, b-m-bramble-l, b-c-rented), so
+# that the maps of the key, the walks and the logs of old sessions still read.
+
+problem: b-p-05
+
+grid:
+  cols: 6                         # 4 until 2026-11-25, 5 until Play check 3. Pouria: smaller cells and more of them.
+  rows: 6                         # 6 by 6 is the most that keeps every tile name whole at 1280 by 720 (7 columns cut them)
+budget: {money: 100, developers: 3}
+validate: {runs: 6, seconds: 10, free: 1}   # the first validation is free (Pouria, 2026-11-28: the guided first build ends with it)
+
+# What the people of the practice can give a patient. A map may ask for more. The people then
+# rush: with 3 minutes of the 12 a map asks, a radiologist gets to one patient in four, and the
+# others go out on whatever reached her. The screen says so before and after a validation,
+# with the accuracy the map would reach if she had the time (`unhurried`).
+pools:
+  - {id: rad,   public: {label: Radiologist}, max: 3,  over: rush}
+  - {id: staff, public: {label: Radiology coordinator},  max: 10, over: rush}
+
+handoff: {keep: 0.97}
+quality_cap: 0.99
+
+# A model is paid for what it reads (Pouria, 2026-11-28: a player who hands long documents to the
+# expensive model must see it on the bill). Every kind of effort has a `size` in reading units,
+# what a tile hands on that is not a prepared source counts `handoff`, and the price of a model
+# (`models[].run`) is per unit and month. The screen shows a unit as `tokens_per_unit` tokens.
+reading: {handoff: 0.5, tokens_per_unit: 1000}
+
+# What it takes to get a fact out of a source. A source has one of these, and every worker has
+# a number for each. Never shown.
+efforts:
+  - {id: easy, size: 0.5, key: {note: "A lookup. One record or one list, always in the same place."}}
+  - {id: reference, size: 3.0, key: {note: "A document that is the same for every patient. Read once, not per patient, so it costs a person no minutes."}}
+  - {id: search, size: 4.0, key: {note: "Finding one patient's records across systems that register people differently."}}
+  - {id: notes, size: 6.0, key: {note: "Reading through long free text for the one line that matters."}}
+  - {id: ask, size: 0.5, key: {note: "Getting an answer out of a person in another office."}}
+  - {id: image, size: 6.0, key: {note: "Reading the pixel data: finding a small nodule and measuring it."}}
+  # What a tool makes of a source for the tile behind it (`prepares`). Every worker has a
+  # number for the raw kind and for the prepared kind, and the prepared one is never lower:
+  # a tool that finds nothing passes the whole input on (Pouria, 2026-11-25).
+  - {id: easy_rx, size: 0.4, key: {note: "A fixed-format record after a regex has pulled its fields."}}
+  - {id: search_id, size: 2.0, key: {note: "Another hospital's records after patient matching has found the right person."}}
+  - {id: notes_kw, size: 3.0, key: {note: "Chart notes after a keyword search has kept the notes that hold the terms."}}
+  - {id: notes_rx, size: 2.0, key: {note: "Chart notes after a regex has kept what matches its patterns. A keyword is the simplest pattern, so a regex does all that a keyword search does and a little more (Pouria, Play check 3)."}}
+  - {id: notes_vec, size: 1.0, key: {note: "Chart notes after a vector search has kept the passages closest in meaning."}}
+  - {id: image_prep, size: 4.0, key: {note: "CT images after preprocessing: thin slices, segmented lungs, a crop around each candidate nodule."}}
+
+# The two headings of the toolbox.
+  # Last feedback (2026-11-28): our prior reports are a kind of their own, and the three text
+  # tools work on them, on a reference document and on the matched reports of another hospital.
+  - {id: prior, size: 2.0, key: {note: "The patient's earlier reports in our own archive: a stack of reports to read through for one nodule."}}
+  - {id: prior_kw, size: 1.2, key: {note: "Our prior reports after a keyword search has kept the reports that hold the terms."}}
+  - {id: prior_rx, size: 1.0, key: {note: "Our prior reports after a regex has pulled the lines on nodules."}}
+  - {id: prior_vec, size: 0.6, key: {note: "Our prior reports after a vector search has kept the passages closest in meaning."}}
+  - {id: reference_kw, size: 1.5, key: {note: "A reference document after a keyword search has kept the sections that hold the terms."}}
+  - {id: reference_rx, size: 1.2, key: {note: "A reference document after a regex has pulled the rows that match the nodule."}}
+  - {id: reference_vec, size: 0.8, key: {note: "A reference document after a vector search has kept the passages closest in meaning."}}
+  - {id: search_id_kw, size: 1.2, key: {note: "The matched reports of another hospital after a keyword search."}}
+  - {id: search_id_rx, size: 1.0, key: {note: "The matched reports of another hospital after a regex."}}
+  - {id: search_id_vec, size: 0.6, key: {note: "The matched reports of another hospital after a vector search."}}
+
+toolbox_groups:
+  - {id: operators, label: Operators}
+  - {id: tools, label: Tools}
+
+# ---------------------------------------------------------------------------------------------
+# A worker that every map must have. Nothing goes to a patient or a doctor without a
+# radiologist. The sentence is shown beside Validate while no radiologist stands on a path to
+# the result.
+# ---------------------------------------------------------------------------------------------
+required:
+  - workers: [b-w-radiologist]
+    text: No follow-up plan leaves this practice without a radiologist's signature, so put a radiologist on the way to the result.
+
+# ---------------------------------------------------------------------------------------------
+# Lines that cannot work, each with the sentence the player reads. `refuse: true` only where
+# the line is never right: the tile gets nothing out of that source. `refuse: false` is advice
+# on a line that stands: CT images into a language model (Pouria, Play check 2: it must be
+# possible, and the validation shows how it does), what costs a radiologist more minutes than
+# she has, and the web into an agent. Everything else is left to the validation to show.
+# ---------------------------------------------------------------------------------------------
+line_rules:
+  - {from: b-s-report, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-report, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-pacs, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-pacs, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-exchange, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-exchange, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-chart, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-chart, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-clinic, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-clinic, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-guideline, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-guideline, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-web, to: b-w-measure, refuse: true, text: "The measurement model reads CT images and nothing else. Join it to CT images, or to the preprocessing pipeline."}
+  - {from: b-s-web, to: b-w-prep, refuse: true, text: "The preprocessing pipeline works on CT images and nothing else. Join it to CT images."}
+  - {from: b-s-report, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-pacs, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-images, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-chart, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-clinic, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-guideline, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-web, to: b-w-matcher, refuse: true, text: "Patient matching does one job: it finds this patient in the records of other hospitals. Join it to Outside priors."}
+  - {from: b-s-images, to: b-w-mcp, refuse: true, text: "An MCP server passes records and text. Pixel data stays in PACS, so join CT images to something that reads images."}
+  - {from: b-s-exchange, to: b-w-mcp, refuse: true, text: "The image exchange belongs to the region, and this MCP server only connects to our own systems."}
+  - {from: b-s-clinic, to: b-w-mcp, refuse: true, text: "The referring office is a room full of people, so somebody has to ask it, by message or by phone."}
+  - {from: b-s-web, to: b-w-mcp, refuse: true, text: "This MCP server fronts our own systems, and the open web is not one of them."}
+  - {from: b-s-report, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-pacs, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-images, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-exchange, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-chart, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-clinic, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-guideline, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-web, to: b-w-tts, refuse: true, text: "The voice assistant reads a finished plan aloud. It has nothing to do with a source, so join a tile to it."}
+  - {from: b-s-images, to: b-w-nurse, refuse: true, text: "Ms. Nair does not read scans. CT images need something that reads images."}
+  - {from: b-s-images, to: b-w-pattern, refuse: true, text: "This tool works on text. CT images need something that reads images."}
+  - {from: b-s-images, to: b-w-search, refuse: true, text: "This tool works on text. CT images need something that reads images."}
+  - {from: b-s-images, to: b-w-rag, refuse: true, text: "This tool works on text. CT images need something that reads images."}
+  - {from: b-s-images, to: b-w-rule, refuse: true, text: "This tool works on text. CT images need something that reads images."}
+  - {from: b-s-clinic, to: b-w-pattern, refuse: true, text: "A regex works on text. The referring office has to be asked, by message or by phone."}
+  - {from: b-s-clinic, to: b-w-search, refuse: true, text: "A keyword search works on text. The referring office has to be asked, by message or by phone."}
+  - {from: b-s-clinic, to: b-w-rag, refuse: true, text: "A search index works on text. The referring office has to be asked, by message or by phone."}
+  - {from: b-s-exchange, to: b-w-rule, refuse: true, text: "The rule-based planner reads what has one fixed place. It cannot search other hospitals, read free-text notes or phone an office."}
+  - {from: b-s-chart, to: b-w-rule, refuse: true, text: "The rule-based planner reads what has one fixed place. It cannot search other hospitals, read free-text notes or phone an office."}
+  - {from: b-s-clinic, to: b-w-rule, refuse: true, text: "The rule-based planner reads what has one fixed place. It cannot search other hospitals, read free-text notes or phone an office."}
+  - {from: b-s-images, to: b-w-agent, refuse: false, text: "An agent can look at CT images. Language models describe a scan fluently and measure it poorly."}
+  - {from: b-s-images, to: b-w-radiologist, refuse: false, text: "A radiologist measures on the images well. It takes her 3 more minutes per patient, and 3 is all she has."}
+  - {from: b-s-exchange, to: b-w-radiologist, refuse: false, text: "A radiologist can search other hospitals herself. It takes her about 5 minutes per patient, and she has 3."}
+  - {from: b-s-chart, to: b-w-radiologist, refuse: false, text: "A radiologist can read through a chart herself. It takes her about 5 minutes per patient, and she has 3."}
+  - {from: b-s-clinic, to: b-w-radiologist, refuse: false, text: "A radiologist can phone the referring office herself. It takes her about 6 minutes per patient, and she has 3."}
+  - {from: b-s-guideline, to: b-w-radiologist, refuse: false, text: "She knows the guidelines by heart, so this line adds nothing. Give the text to an AI that decides."}
+  - {from: b-s-web, to: b-w-radiologist, refuse: false, text: "She knows the guidelines by heart, so the web adds nothing for her."}
+  - {from: b-s-web, to: b-w-agent, refuse: false, text: "The open web holds every edition of every guideline, and the screening rules beside them."}
+
+# ---------------------------------------------------------------------------------------------
+# Facts. What a case needs. Never shown as such. The two lines are shown with a missed case.
+# ---------------------------------------------------------------------------------------------
+facts:
+  - id: b-f-nodule
+    miss:
+      missing: Nothing on your map reads the written CT order, so nobody knew the size or the type of the nodule.
+      weak: The written CT order was read, and the size or the type of the nodule was lost on the way to the decision.
+    key: {note: "The nodule as the scanner's detection software flagged it: size, solid or part-solid, lobe."}
+  - id: b-f-local
+    miss:
+      missing: Nothing on your map reads our prior reports, so our earlier exam was never opened.
+      weak: Our prior exam was found, and the comparison was lost on the way to the decision.
+    key: {note: "Older chest imaging that this practice read itself, with its report."}
+  - id: b-f-outside
+    miss:
+      missing: Nothing on your map reaches the outside priors, so the older scan stayed at the other hospital.
+      weak: Your map searched the image exchange and came back empty. The patient is registered there under another spelling.
+    key: {note: "Older chest imaging made elsewhere: that it exists, where, and what its report says."}
+  - id: b-f-then
+    miss:
+      missing: Nothing on your map reads the CT images. The old report never mentioned the nodule, so nobody knew its size then.
+      weak: Your map read the old images and measured the wrong spot.
+    key: {note: "How the nodule looked on the older scan, measured on the images because the old report is silent."}
+  - id: b-f-risk
+    miss:
+      missing: Nothing on your map opens the EHR chart, so the history never reached the decision.
+      weak: Your map opened the chart and missed the line that mattered, three notes deep.
+    key: {note: "Cancer history, smoking and immune status, from the chart."}
+  - id: b-f-clinic
+    miss:
+      missing: Nothing on your map asks the referring office, and only that office knew.
+      weak: Your map asked the referring office and went ahead before the answer was in.
+    key: {note: "What only the ordering physician knows: who follows the patient and what was already arranged."}
+  - id: b-f-guideline
+    miss:
+      missing: Nothing on your map holds the guideline, so the interval was a guess.
+      weak: The decision came from a rough memory of the guideline, and the interval was not the one on the page.
+    key: {note: "The Fleischner Society guideline for incidental pulmonary nodules, as the partners adopted it."}
+
+# ---------------------------------------------------------------------------------------------
+# Sources. Eight places where patient data and evidence live. One needs a connection, one
+# distracts, two are reference documents. A description is read on hover.
+# ---------------------------------------------------------------------------------------------
+sources:
+  - id: b-s-report
+    public:
+      label: Written CT order
+      description: >-
+        This is the written order for the scan that is waiting to be read. It names the nodule
+        that the scanner's detection software flagged, with its size and type. It is a few lines
+        long, and every patient starts here.
+      icon: form
+    gives: {b-f-nodule: 1.0}
+    effort: easy
+    private_data: true
+    run: 0
+    key:
+      note: >-
+        Every case starts here, and it is a lookup. The system works while the scan waits on
+        the worklist of an outpatient practice, so that the plan is ready when the radiologist
+        opens the study (Pouria, 2026-11-22, third review).
+      source: [RG-T2, RG-T5]
+  - id: b-s-pacs
+    public:
+      label: Our prior reports
+      description: >-
+        These are the earlier CT reports that this patient has in our own PACS. They tell you
+        whether we have seen this nodule before and how large it was then. A long stack of them
+        is cheaper to read behind a text tool.
+      icon: catalog
+    gives: {b-f-local: 1.0}
+    effort: prior
+    private_data: true
+    run: 0
+    key:
+      note: >-
+        A lookup by patient. The description carries the justification of the scenario: the
+        comparison that a radiologist can make while reading is already made.
+      source: [RG-T2, RG-T5]
+  - id: b-s-images
+    public:
+      label: CT images
+      description: >-
+        These are the pixel data of today's series and of any older one, exactly as the scanner
+        wrote them. You need them when an old report never mentioned the nodule and somebody has
+        to measure it on the old scan.
+      icon: file
+    gives: {b-f-then: 1.0}
+    effort: image
+    private_data: true
+    run: 0
+    key:
+      note: >-
+        Thirty of the 120 patients whose plan changes need the nodule measured on an older scan
+        whose report never mentions it. A language model reads images poorly, a narrow imaging
+        model reads them well, and a radiologist has no minutes for it.
+      source: [RG-T1, RG-TAB2, RG-T5]
+  - id: b-s-exchange
+    public:
+      label: Outside priors
+      description: >-
+        These are the scans and reports that this patient has at other hospitals, reached
+        through the regional image exchange. Each hospital registers patients its own way, so
+        finding the right person is the hard part. A text tool behind patient matching shortens
+        what was found.
+      icon: truck
+    gives: {b-f-outside: 1.0}
+    effort: search
+    private_data: true
+    run: 0.3
+    key:
+      note: >-
+        Locked until the developers build the connection (b-a-connect). It holds older scans of
+        170 of the 400 patients, and for 51 of them the older scan changes the plan.
+      source: [RG-T5, KH-TECH]
+  - id: b-s-chart
+    public:
+      label: EHR chart
+      description: >-
+        These are the electronic health records of our three referring hospitals. Cancer
+        history, smoking and immune status are in there, somewhere in long free-text notes. It
+        is the longest text on the board and the most expensive for a model to read whole.
+      icon: file
+    gives: {b-f-risk: 1.0}
+    effort: notes
+    private_data: true
+    run: 0   # 0.1 until the bills of 2026-11-27
+    key:
+      note: The 24 patients whose plan depends on the chart. The line that matters is buried in notes.
+      source: [RG-T5, RG-T2]
+  - id: b-s-clinic
+    public:
+      label: Referring office
+      description: >-
+        This source is a phone conversation with the office of the physician who ordered the
+        scan. Somebody has to call it to learn what has already been arranged for the patient.
+        The office answers a phone call far more often than a message.
+      icon: mail
+    gives: {b-f-clinic: 1.0}
+    effort: ask
+    private_data: true
+    run: 0
+    key:
+      note: >-
+        The 18 patients who need a call. An agent writes a secure message and often gets no
+        answer. A coordinator phones and gets one.
+      source: [RG-T5, RG-T2, KH-HUMAN]
+  - id: b-s-guideline
+    public:
+      label: Guidelines
+      description: >-
+        These are the reference documents for this decision, the Fleischner guideline and
+        Lung-RADS. A radiologist knows them by heart and an AI model only roughly, so an AI that
+        decides needs the text. Behind a text tool it gets just the rows that apply.
+      icon: form
+    gives: {b-f-guideline: 1.0}
+    effort: reference
+    private_data: false
+    run: 0
+    key:
+      note: >-
+        One short document, the same for every patient. Every case needs what it says. A
+        radiologist carries it in her head (`knows` 0.95), a model carries less of it, so the
+        line pays for an AI worker that decides and costs a person nothing.
+      source: [RG-T5, KH-CAPABILITIES]
+  - id: b-s-web
+    public:
+      label: Web search
+      description: >-
+        This is the open internet, with no patient data in it. Every edition of every guideline
+        is out there, mixed with journal articles, forums and patient pages. A person has no use
+        for it, and an AI that reads it must tell the editions apart.
+      icon: chat
+    gives: {b-f-guideline: 0.7}
+    effort: reference
+    private_data: false
+    distracts: 0.88
+    run: 0   # 0.1 until the bills of 2026-11-27
+    key:
+      note: >-
+        The tempting one. It gives the guideline again, mixed with older versions and with the
+        rules for screening patients (Lung-RADS), which do not apply to an incidental nodule.
+        It adds nothing, and it lowers the judgment of every AI worker that reads it.
+      source: [RG-T5, RG-T8, KH-CAPABILITIES]
+
+result:
+  id: b-result
+  public:
+    label: Follow-up plan
+    description: >-
+      The plan should be ready when the radiologist opens the study. It gives the next step for
+      this patient and the findings behind it, for her to sign into the report and send to the
+      patient and their doctor. It counts as right when it matches what two reviewers worked out
+      by hand.
+
+# ---------------------------------------------------------------------------------------------
+# Workers. Three operators and ten tools. `task` is the one line of a toolbox row, `short` the
+# header of a tile (11 characters at most), `description` the hover.
+# ---------------------------------------------------------------------------------------------
+workers:
+  - id: b-w-radiologist
+    kind: person
+    group: operators
+    public:
+      task: Decides, or signs a prepared plan
+      label: Radiologist
+      short: Radiologist
+      description: >-
+        She is a partner of the practice, and she either decides the follow-up herself or checks
+        and signs a plan prepared for her. She knows the guidelines by heart and has 3 minutes
+        per patient. That is enough to decide from the written CT order and our prior reports,
+        or to check what the tiles before her prepared. Every search, chart or phone call you
+        hand her costs minutes she does not have.
+      icon: person
+      cost_line: She has 3 minutes per patient. Deciding takes 3, and signing takes 2.
+    needs_model: false
+    pool: rad
+    quality:
+      fetch: {easy: 1.0, easy_rx: 1.0, prior: 1.0, prior_kw: 1.0, prior_rx: 1.0, prior_vec: 1.0, reference: 0.97, reference_kw: 0.97, reference_rx: 0.97, reference_vec: 0.97, search: 0.9, search_id: 0.97, search_id_kw: 0.97, search_id_rx: 0.97, search_id_vec: 0.97, notes: 0.95, notes_kw: 0.95, notes_rx: 0.95, notes_vec: 0.97, ask: 0.9, image: 0.98, image_prep: 0.98}
+      decide: {plain: 0.93, hard: 0.85}
+      catch: 0.60
+      knows: {b-f-guideline: 0.97}
+    minutes: {decide: 3, check: 2, per_line: {easy: 0, easy_rx: 0, prior: 0, prior_kw: 0, prior_rx: 0, prior_vec: 0, reference: 0, reference_kw: 0, reference_rx: 0, reference_vec: 0, search: 5, search_id: 2, search_id_kw: 2, search_id_rx: 2, search_id_vec: 2, notes: 5, notes_kw: 3, notes_rx: 3, notes_vec: 2, ask: 6, image: 3, image_prep: 2}}
+    run: 0
+    complexity: 1
+    key:
+      note: >-
+        A partner with 3 minutes a patient. Alone on today's CT and our own PACS she is the
+        practice as it works today: right for the routine patients and for those whose older
+        scan we hold, a guess for the rest. Behind a prepared plan she catches 6 wrong plans in
+        10 and puts most of them right. Asked to search, read charts or phone, she rushes.
+        742 patients a year at 3 minutes are 37 hours of a partner.
+      source: [RG-TAB5, KH-HUMAN, RG-T9]
+  - id: b-w-nurse
+    kind: person
+    group: operators
+    public:
+      task: Phones offices and chases records
+      label: Radiology coordinator
+      short: Coordinator
+      description: >-
+        Priya Nair, our radiology coordinator, phones the referring office and finds out what
+        has already been arranged for the patient. An office picks up when she calls, which it
+        rarely does for a message from software. She can also request outside records or read a
+        chart, but each takes 6 of her 10 minutes, so she does one job per patient. After
+        thirty-one years here she counts herself better than a hundred models. She does not
+        choose the follow-up.
+      icon: clerk
+      cost_line: She has 10 minutes per patient. A call, chart or outside search takes 6.
+    needs_model: false
+    pool: staff
+    quality:
+      fetch: {easy: 1.0, easy_rx: 1.0, prior: 1.0, prior_kw: 1.0, prior_rx: 1.0, prior_vec: 1.0, reference: 0.9, reference_kw: 0.9, reference_rx: 0.9, reference_vec: 0.9, search: 0.88, search_id: 0.97, search_id_kw: 0.97, search_id_rx: 0.97, search_id_vec: 0.97, notes: 0.88, notes_kw: 0.89, notes_rx: 0.91, notes_vec: 0.95, ask: 0.97, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.55, hard: 0.15}
+      catch: 0.25
+      knows: {b-f-guideline: 0.50}
+    minutes: {decide: 4, check: 2, per_line: {easy: 1, easy_rx: 1, prior: 1, prior_kw: 1, prior_rx: 1, prior_vec: 1, reference: 0, reference_kw: 0, reference_rx: 0, reference_vec: 0, search: 6, search_id: 2, search_id_kw: 2, search_id_rx: 2, search_id_vec: 2, notes: 6, notes_kw: 4, notes_rx: 4, notes_vec: 3, ask: 6, image: 6, image_prep: 6}}
+    run: 0
+    complexity: 1
+    key:
+      note: >-
+        Nobody gets an answer out of a clinic as she does, because she phones. She has time
+        for one source that takes work. She runs the screening program alone, so 10 minutes a
+        patient is already generous. The line about a hundred models is Pouria's (Play check 2).
+      source: [RG-T2, RG-TAB4, KH-HUMAN]
+  - id: b-w-agent
+    kind: ai
+    group: operators
+    public:
+      task: Open-ended search and judgment
+      label: AI agent
+      short: Agent
+      description: >-
+        An AI agent is a language model that works in a loop with tools. It plans, searches,
+        reads what it finds and decides where to look next, which suits work whose path cannot
+        be fixed in advance. It needs a model, a place to run and a prompt. Its model is paid
+        for every token it reads. Beyond four inputs its judgment drops with each extra one, and
+        a source behind a text tool counts as half an input.
+      icon: agent
+      cost_line: You pay its model for every token it reads.
+    needs_model: true
+    by_model:
+      # Both Jenson models search equally well. The large one judges better (RG-T9). No
+      # language model measures a nodule well. Each knows the guideline roughly.
+      b-m-max:
+        fetch: {easy: 0.97, easy_rx: 0.99, prior: 0.95, prior_kw: 0.96, prior_rx: 0.97, prior_vec: 0.99, reference: 0.95, reference_kw: 0.96, reference_rx: 0.97, reference_vec: 0.99, search: 0.8, search_id: 0.95, search_id_kw: 0.955, search_id_rx: 0.96, search_id_vec: 0.975, notes: 0.8, notes_kw: 0.83, notes_rx: 0.86, notes_vec: 0.95, ask: 0.72, image: 0.35, image_prep: 0.55}
+        decide: {plain: 0.93, hard: 0.80}
+        catch: 0.15
+        knows: {b-f-guideline: 0.70}
+      b-m-mini:
+        fetch: {easy: 0.97, easy_rx: 0.99, prior: 0.95, prior_kw: 0.96, prior_rx: 0.97, prior_vec: 0.99, reference: 0.95, reference_kw: 0.96, reference_rx: 0.97, reference_vec: 0.99, search: 0.8, search_id: 0.95, search_id_kw: 0.955, search_id_rx: 0.96, search_id_vec: 0.975, notes: 0.8, notes_kw: 0.83, notes_rx: 0.86, notes_vec: 0.95, ask: 0.72, image: 0.3, image_prep: 0.5}
+        decide: {plain: 0.85, hard: 0.52}
+        catch: 0.08
+        knows: {b-f-guideline: 0.50}
+      b-m-bramble-l:
+        fetch: {easy: 0.96, easy_rx: 0.98, prior: 0.94, prior_kw: 0.95, prior_rx: 0.96, prior_vec: 0.98, reference: 0.94, reference_kw: 0.95, reference_rx: 0.96, reference_vec: 0.98, search: 0.78, search_id: 0.94, search_id_kw: 0.945, search_id_rx: 0.95, search_id_vec: 0.965, notes: 0.78, notes_kw: 0.81, notes_rx: 0.84, notes_vec: 0.93, ask: 0.7, image: 0.3, image_prep: 0.5}
+        decide: {plain: 0.89, hard: 0.66}
+        catch: 0.10
+        knows: {b-f-guideline: 0.60}
+      b-m-bramble-s:
+        fetch: {easy: 0.95, easy_rx: 0.97, prior: 0.93, prior_kw: 0.94, prior_rx: 0.95, prior_vec: 0.97, reference: 0.93, reference_kw: 0.94, reference_rx: 0.95, reference_vec: 0.97, search: 0.75, search_id: 0.93, search_id_kw: 0.935, search_id_rx: 0.94, search_id_vec: 0.955, notes: 0.75, notes_kw: 0.78, notes_rx: 0.81, notes_vec: 0.91, ask: 0.68, image: 0.25, image_prep: 0.45}
+        decide: {plain: 0.82, hard: 0.48}
+        catch: 0.08
+        knows: {b-f-guideline: 0.40}
+    load: {free: 4, factor: 0.90}
+    calls: 4
+    run: 0
+    complexity: 3
+    key:
+      note: >-
+        The only AI worker that can dig through notes and archives. Four lines in are fine,
+        and every line beyond that costs a tenth of its judgment. A model that checks a model
+        catches little. Without the text of the guideline it decides from what it remembers.
+      source: [RG-T1, RG-TAB1, RG-T10]
+  - id: b-w-measure
+    kind: fixed
+    group: tools
+    public:
+      task: Detects and measures nodules on CT
+      label: Nodule measurement model
+      short: Measure
+      description: >-
+        This is a cleared computer-aided detection (CAD) product, a narrow imaging model that
+        finds a nodule on CT and reports its diameter and type. It was trained on thin-slice
+        images cropped to the lungs. It still runs on other series, but it misses more there. It
+        makes no decisions and simply hands its measurement to an operator.
+      icon: model
+      cost_line: You license it once and pay nothing per month.
+    needs_model: false
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.8, image_prep: 0.96}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.5 until the bills of 2026-11-27
+    complexity: 2
+    key:
+      note: >-
+        The narrow model of the automation ladder, used as a tool. One perception task, done
+        far better than a language model does it. Since 2026-11-25 it wants preprocessed
+        images (0.96) and is weaker on raw series (0.80), as Pouria asked.
+      source: [RG-T1, RG-TAB2, RG-T5]
+  - id: b-w-prep
+    kind: fixed
+    group: tools
+    public:
+      task: Prepares CT images for a reader
+      label: CT preprocessing pipeline
+      short: Preprocess
+      description: >-
+        This software prepares a CT series for whoever reads it next. It resamples the series to
+        thin slices, segments the lungs and crops around each candidate nodule. It reads nothing
+        itself, so place it between the CT images and the measurement model or another reader.
+      icon: step
+      cost_line: It costs almost nothing to run.
+    needs_model: false
+    prepares: {image: {as: image_prep}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.2 until the bills of 2026-11-27
+    complexity: 1
+    key:
+      note: >-
+        Pouria's example of a tool that comes before another (Play check 2). Behind it the
+        measurement model reads 0.96 in place of 0.80, an agent on Jenson Max 0.55 in place of
+        0.35. It never makes an agent a match for the narrow model.
+      source: [RG-T5, RG-TAB2]
+  - id: b-w-matcher
+    kind: fixed
+    group: tools
+    public:
+      task: Finds this patient at other hospitals
+      label: Patient matching
+      short: Patient match
+      description: >-
+        Patient matching finds the records at other hospitals that belong to this patient. It
+        links one person across registries despite a maiden name, a typing error or a swapped
+        birth date, the way a master patient index (MPI) does. It reads nothing itself. Place it
+        between the outside priors and whoever reads them, and it hands on the records it
+        matched.
+      icon: counter
+      cost_line: It costs almost nothing to run.
+    needs_model: false
+    prepares: {search: {as: search_id}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.1 until the bills of 2026-11-27
+    complexity: 1
+    key:
+      note: >-
+        A well-defined subtask given to a tool (tip 5). It comes with the connection to the
+        image exchange. Behind it an agent finds the outside scan for 0.95 of the patients in
+        place of 0.80, and a person needs 2 minutes in place of 5 or 6.
+      source: [RG-T5, KH-TECH]
+  - id: b-w-mcp
+    kind: fixed
+    group: tools
+    public:
+      task: One standard connection to our record systems
+      label: Records MCP server
+      short: MCP server
+      description: >-
+        The records MCP server is one standard connection between AI and our record systems,
+        which are the worklist with the written CT order, the PACS with our prior reports and
+        the EHR chart. MCP (Model Context Protocol) is an open standard for connecting AI models
+        to data and tools. It makes no plan more accurate, and everything behind it still counts
+        as an input. Its value shows when a vendor changes one of those systems, because a
+        hand-made connection tends to break then.
+      icon: catalog
+      cost_line: It costs almost nothing to run.
+    needs_model: false
+    prepares: {easy: {as: easy}, prior: {as: prior}, reference: {as: reference}, notes: {as: notes}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.1 until the bills of 2026-11-27
+    complexity: 1
+    key:
+      note: >-
+        Pouria's example (Play check 2). Plumbing: it changes nothing in the accuracy of Phase
+        2, with no loss at the handoff, and every source behind it counts toward the load of
+        the agent. Its place is Phase 3, where a change in one system breaks a custom
+        connection and not a standard one (follow-up for Step 8).
+      source: [RG-T5, KH-TECH]
+  - id: b-w-pattern
+    kind: fixed
+    group: tools
+    public:
+      task: Keeps the lines that match your patterns
+      label: Regex extractor
+      short: Regex
+      description: >-
+        A regex extractor takes any text and hands on only the lines that match your patterns,
+        for example "\d+ ?mm" for any size in millimetres, or "smok\w*" for smoker, smoking and
+        smoked. It is plain software with no AI. Place it between a text source and whoever
+        reads it. A model reads the shorter text more cheaply and a little more reliably. When
+        nothing matches, the whole text goes through.
+      icon: rule
+      cost_line: It costs nothing to run.
+    needs_model: false
+    prepares: {easy: {as: easy_rx, load: 0.5}, prior: {as: prior_rx, load: 0.5}, notes: {as: notes_rx, load: 0.5}, reference: {as: reference_rx, load: 0.5}, search_id: {as: search_id_rx, load: 0.5}, search: {as: search}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0
+    complexity: 1
+    key:
+      note: >-
+        A text tool that stands between a source and its reader (Pouria, 2026-11-25), on any
+        text (Pouria, Play check 3). On a fixed-format record the reader gains a little (an
+        agent 0.99 in place of 0.97, the rule-based planner 0.98 in place of 0.92). On chart
+        notes it does all that a keyword search does and more (an agent 0.86 in place of
+        0.80, where a keyword search gives 0.83). Either source then counts as half
+        an input of an agent. On outside records or a reference the whole text goes through.
+      source: [RG-T1, RG-T5, KH-OVERCOMP]
+  - id: b-w-search
+    kind: fixed
+    group: tools
+    public:
+      task: Keeps the text that holds your terms
+      label: Keyword search
+      short: Search
+      description: >-
+        A keyword search takes any text and hands on the parts that contain the words you gave
+        it, for example smoking, transplant or carcinoma. It is a plain full-text search with no
+        AI, and it knows only those exact words. Place it between a text source and whoever
+        reads it. The reader gets a shorter text, which a model reads more cheaply. When it
+        finds nothing, the whole text goes through.
+      icon: catalog
+      cost_line: It costs nothing to run.
+    needs_model: false
+    prepares: {notes: {as: notes_kw, load: 0.5}, prior: {as: prior_kw, load: 0.5}, reference: {as: reference_kw, load: 0.5}, search_id: {as: search_id_kw, load: 0.5}, easy: {as: easy, load: 0.5}, search: {as: search}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0
+    complexity: 1
+    key:
+      note: >-
+        A text tool on any text (Pouria, Play check 3). Behind it an agent finds the risk
+        factor in the chart for 0.83 of the patients in place of 0.80, and a person needs 3 or 4
+        minutes in place of 5 or 6. A fixed-format
+        record behind it reads as before and counts as half an input of an agent. Free, and
+        open from the start. A regex does everything it does a little better, so its place is
+        the map of a player who has not thought of the regex. (Until 2026-11-27 Phase 3 had a
+        note template that broke the regex and spared the keyword search. That event is gone.)
+      source: [RG-T1, RG-T5, KH-OVERCOMP]
+  - id: b-w-rag
+    kind: fixed
+    group: tools
+    public:
+      task: Keeps the passages closest in meaning
+      label: Vector search index
+      short: RAG index
+      description: >-
+        A vector search index brings back the passages of a text that are closest in meaning to
+        a question, whatever their wording. It is the retrieval half of retrieval-augmented
+        generation (RAG), and it stores the passages as embeddings. Place it between a text
+        source and whoever reads it. It hands on the shortest and best-chosen text of the three
+        text tools, and it is the only one that costs money. When it finds nothing, the whole
+        text goes through.
+      icon: catalog
+      cost_line: You host a small index every month.
+    needs_model: false
+    prepares: {notes: {as: notes_vec, load: 0.5}, prior: {as: prior_vec, load: 0.5}, reference: {as: reference_vec, load: 0.5}, search_id: {as: search_id_vec, load: 0.5}, easy: {as: easy, load: 0.5}, search: {as: search}}
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0.1   # 0.3 until the bills of 2026-11-27
+    complexity: 2
+    key:
+      note: >-
+        The strongest text tool for long free text, on any text (Pouria, Play check 3). Behind
+        it an agent reads the chart 0.95 in place of 0.80, and a person needs 2 or 3 minutes.
+        The margin over a regex (0.86) is
+        wide on purpose (Pouria, Play check 3): long notes say one thing in many wordings. On a fixed-format record it is no match for a
+        regex: the record reads as before (0.97 against 0.99 behind a regex) and counts as
+        half an input. It costs 10 of the budget, two developers and a little upkeep, against a regex
+        and a keyword search that are free.
+      source: [RG-T5, KH-OVERCOMP, KH-TECH]
+  - id: b-w-rule
+    kind: fixed
+    group: tools
+    public:
+      task: Looks up the interval by fixed rules
+      label: Rule-based planner
+      short: Rules
+      description: >-
+        The rule-based planner writes a follow-up plan from fixed if-then rules, with no AI. It
+        takes the size and type of the nodule from the written CT order and looks up the
+        interval in the guideline table. This is the tracking list the staff asked for, as
+        software. It gets a plain patient right. It cannot read a chart, outside priors, images
+        or a phone answer, so a patient who needs those gets the wrong plan. Put it before the
+        radiologist, who checks its draft.
+      icon: rule
+      cost_line: It costs almost nothing to run.
+    needs_model: false
+    quality:
+      fetch: {easy: 0.92, easy_rx: 0.98, prior: 0.92, prior_kw: 0.92, prior_rx: 0.98, prior_vec: 0.92, reference: 0.92, reference_kw: 0.92, reference_rx: 0.92, reference_vec: 0.92, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.90, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.1 until the bills of 2026-11-27
+    complexity: 1
+    key:
+      note: >-
+        The underbuilt trap of Phase 1, placed in the toolbox. It was called a tracking list
+        and then a follow-up registry, which read as something that comes after the
+        radiologist (Pouria, 2026-11-25). It is a rule that proposes a plan before her. It
+        closes most routine patients and those whose older scan we hold, and none of the
+        others.
+      source: [RG-T1, RG-TAB2, KH-OVERCOMP]
+  - id: b-w-tts
+    kind: fixed
+    group: tools
+    public:
+      task: Reads the plan aloud in the reading room
+      label: Text-to-speech reader
+      short: Voice
+      description: >-
+        This voice assistant reads the prepared plan aloud to the radiologist, in a choice of
+        four voices. It finds nothing, measures nothing and decides nothing, although the
+        baritone is lovely.
+      icon: chat
+      cost_line: It costs almost nothing to run.
+    needs_model: false
+    quality:
+      fetch: {easy: 0.0, easy_rx: 0.0, prior: 0.0, prior_kw: 0.0, prior_rx: 0.0, prior_vec: 0.0, reference: 0.0, reference_kw: 0.0, reference_rx: 0.0, reference_vec: 0.0, search: 0.0, search_id: 0.0, search_id_kw: 0.0, search_id_rx: 0.0, search_id_vec: 0.0, notes: 0.0, notes_kw: 0.0, notes_rx: 0.0, notes_vec: 0.0, ask: 0.0, image: 0.0, image_prep: 0.0}
+      decide: {plain: 0.0, hard: 0.0}
+      catch: 0.0
+    run: 0   # 0.2 until the bills of 2026-11-27
+    complexity: 1
+    key:
+      note: >-
+        A decoy (Pouria's example, Play check 2). On a path it passes on what it was handed,
+        less the loss of one more handoff. It costs 6 of the budget.
+      source: [KH-OVERCOMP, RG-T1]
+
+# ---------------------------------------------------------------------------------------------
+# Models and where they run. Shelves, not tiles. Two closed models and two open ones.
+# The open models are ShallowSeek by Adibaba (Pouria, Play check 2: a fun name that resembles
+# an open model without being one). The ids keep "bramble" from the earlier versions.
+# ---------------------------------------------------------------------------------------------
+models:
+  - id: b-m-max
+    public:
+      label: Jenson Max
+      short: Max
+      description: >-
+        Jenson Max is the large closed model of Jenson AI, the one in the headlines. Its
+        judgment is the strongest on the shelf. Every token it reads costs five times what Mini
+        charges. It runs only at Jenson AI.
+      cost_line: Per token it costs five times as much as Mini.
+    run: 0.28   # per reading unit (a thousand tokens per patient) and month. It was 0.25 per call, four calls an agent, until 2026-11-28
+    runs_on: [b-c-api, b-c-private]
+    key: {note: "The strongest judge. It belongs where the decision is made.", source: [RG-T9]}
+  - id: b-m-mini
+    public:
+      label: Jenson Mini
+      short: Mini
+      description: >-
+        Jenson Mini is the small closed model of Jenson AI. It is quick and cheap, and it
+        searches as well as Max but judges worse. A long document costs little here. It runs
+        only at Jenson AI.
+      cost_line: Per token it costs a fifth of what Max costs.
+    run: 0.056  # per reading unit and month, a fifth of Max. It was 0.05 per call until 2026-11-28
+    runs_on: [b-c-api, b-c-private]
+    key: {note: "Searches as well as Max and judges worse. Right for the digging.", source: [RG-T9]}
+  - id: b-m-bramble-l
+    public:
+      label: ShallowSeek Large
+      short: ShallowSeek L
+      description: >-
+        ShallowSeek Large is a free open-weight model from Adibaba. Its makers call it deep
+        enough for most things. Its judgment sits between Mini and Max. It needs cloud GPUs or
+        the local GPU cluster, where reading more costs nothing extra.
+      cost_line: The weights are free, and you pay for GPUs.
+    run: 0   # 0.03 until the bills of 2026-11-27
+    runs_on: [b-c-rented, b-c-server-l]
+    key:
+      note: Judges between Mini and Max. The best judge that the practice can own.
+      source: [KH-COST, KH-TECH]
+  - id: b-m-bramble-s
+    public:
+      label: ShallowSeek Small
+      short: ShallowSeek S
+      description: >-
+        ShallowSeek Small is the smaller open-weight sibling, also free to download. It is a
+        little weaker than Mini at everything. It runs on any GPUs, down to a single
+        workstation, and reading more costs nothing extra there.
+      cost_line: The weights are free, and you pay for GPUs.
+    run: 0   # 0.01 until the bills of 2026-11-27
+    runs_on: [b-c-rented, b-c-server-s, b-c-server-l]
+    key:
+      note: A little weaker than Mini everywhere. Its place is the digging, on a workstation in the building.
+      source: [KH-COST, KH-TECH]
+
+compute:
+  - id: b-c-api
+    public:
+      label: Jenson API, standard terms
+      short: Jenson API
+      description: >-
+        This is the public interface (API) of Jenson AI. It is open today, and you pay for the
+        tokens your agents read. Its standard terms keep prompts for thirty days and promise
+        nothing about patient data.
+      cost_line: You pay per token, and it is open today.
+    protects_private_data: false
+    run_fixed: 0
+    key:
+      kind: public
+      note: Open from the start and cheap. A map that sends patient records through it carries the warning.
+      source: [RG-SAFETY, KH-CYBER]
+  - id: b-c-private
+    public:
+      label: Jenson private link
+      short: Private link
+      description: >-
+        This dedicated endpoint at Jenson AI runs under a business associate agreement (BAA),
+        which HIPAA requires before a vendor may handle patient data. Nothing is retained or
+        used for training, so Max and Mini are safe to use here.
+      cost_line: You pay a monthly fee and the tokens.
+      bill_line: monthly fee
+    protects_private_data: true
+    run_fixed: 2.0   # 1.5 on 2026-11-27, raised when the year went back to twelve months, so that hardware of our own stays clearly cheaper
+    key:
+      kind: contract
+      note: Safe. Its running cost lies between owned GPUs and rented ones.
+      source: [RG-SAFETY, KH-COST]
+  - id: b-c-rented
+    public:
+      label: Cloud GPUs
+      short: Cloud GPUs
+      description: >-
+        These GPUs are rented from a cloud provider that signs a business associate agreement
+        (BAA) for patient data. They run either ShallowSeek model and are ready in two weeks.
+        The rent is due every month, used or not.
+      cost_line: You pay rent every month, used or not.
+      bill_line: rent
+    protects_private_data: true
+    run_fixed: 8.0   # 6.0 until the bills of 2026-11-27
+    key:
+      kind: rented
+      note: Quick and safe, and the highest running cost of all.
+      source: [KH-COST, RG-T9]
+  - id: b-c-server-s
+    public:
+      label: Local GPU workstation
+      short: Local GPU
+      description: >-
+        This is one GPU of our own in the server room. It can hold ShallowSeek Small but not the
+        large model. Patient records never leave the building.
+      cost_line: You buy it once, then pay power and upkeep.
+      bill_line: power and upkeep
+    protects_private_data: true
+    run_fixed: 0.3   # 0.1 and 0.3 times the calls until the bills of 2026-11-27
+    key:
+      kind: owned
+      note: >-
+        A fifth of the budget. With the private link for the judge it gives a mix that keeps
+        the searching in the building and judges nearly as well as the link alone. It costs
+        as much to run as the link alone until Jenson AI raises its prices, and less after.
+      source: [KH-COST, RG-T9]
+  - id: b-c-server-l
+    public:
+      label: Local GPU cluster
+      short: GPU cluster
+      description: >-
+        These are eight GPUs of our own, and they can hold either ShallowSeek model. They cost
+        the most money and the longest wait at the start, and the least per patient afterwards.
+      cost_line: You buy it once, then pay power and upkeep.
+      bill_line: power and upkeep
+    protects_private_data: true
+    run_fixed: 1.0   # 0.3 and 0.3 times the calls until the bills of 2026-11-27
+    key:
+      kind: owned
+      note: The most money and the longest wait at the start, and the lowest running cost for a whole map.
+      source: [KH-COST, RG-T9]
+
+# ---------------------------------------------------------------------------------------------
+# Prompts. Four formats. The first is the default. A card shows a sample for an agent that
+# searches and one for an agent that decides. Nothing on a card says which format is better.
+# ---------------------------------------------------------------------------------------------
+prompts:
+  - id: b-pr-line
+    public:
+      label: One line
+      short: One line
+      description: This prompt states the task in a single sentence and nothing else.
+      sample: Find the right follow-up for this patient's lung nodule.
+      samples:
+        - {label: For an agent that searches, text: Find this patient's older chest scans.}
+        - {label: For an agent that decides, text: Decide the follow-up for this patient's lung nodule.}
+    fetch: 1.0
+    decide: 1.0
+    key:
+      note: The baseline. It neither helps nor hurts.
+      source: [RG-T4]
+  - id: b-pr-long
+    public:
+      label: Everything we know
+      short: Everything
+      description: This long prompt gives the whole background of the practice, with every rule and every exception.
+      sample: >-
+        You are a world-class radiology assistant at RadFreaks, founded in
+        1987. Lung nodules are common. Guidance appeared in 2005 and was revised in 2013 and
+        2017. Always be thorough. Never forget that
+      samples:
+        - label: For any agent
+          text: >-
+            You are a world-class radiology assistant at RadFreaks,
+            founded in 1987. Lung nodules are common. Guidance appeared in 2005 and was revised
+            in 2013 and 2017. Always be thorough. Never forget that
+    fetch: 0.97
+    decide: 0.88
+    key:
+      note: Too long to help. The model loses the task in the text, and its judgment suffers most.
+      source: [RG-T4, RG-T10]
+  - id: b-pr-goal
+    public:
+      label: Goal, limits, ask
+      short: Goal, limits
+      description: It gives the goal, what the model must not do, and when to stop and ask a person.
+      sample: >-
+        Goal: the right next step for this nodule and the findings behind it. Use only the
+        records given. Never assume a scan you have not seen. If the history shows cancer, ask
+        a radiologist.
+      samples:
+        - label: For an agent that searches
+          text: >-
+            Goal: every older chest scan of this patient, and where each one is. Search only
+            the archives you were given. If two patients could match, do not choose. Report
+            both and ask the coordinator.
+        - label: For an agent that decides
+          text: >-
+            Goal: the right next step for this nodule and the findings behind it. Use only
+            what you were handed. Never assume a scan you have not seen. If the history shows
+            cancer, ask a radiologist.
+    fetch: 1.03
+    decide: 1.10
+    key:
+      note: >-
+        Tip 4 of the RadioGraphics article. The best prompt for a model that must judge.
+      source: [RG-T4]
+  - id: b-pr-steps
+    public:
+      label: Numbered steps
+      short: Steps
+      description: It is a fixed list of steps to follow in order, the same for every patient.
+      sample: >-
+        1. Search by name and birth date. 2. Try the maiden name. 3. Try each hospital in turn.
+        4. List every chest scan with its date. 5. Hand over the list.
+      samples:
+        - label: For an agent that searches
+          text: >-
+            1. Search by name and birth date. 2. Try the maiden name. 3. Try each hospital in
+            turn. 4. List every chest scan with its date. 5. Hand over the list.
+        - label: For an agent that decides
+          text: >-
+            1. Take the size of the nodule. 2. Take the risk group. 3. Find the row of the
+            guideline. 4. Write down the interval. 5. Send the plan.
+    fetch: 1.10
+    decide: 0.93
+    key:
+      note: >-
+        A list keeps a searching agent on its search. It holds back a model that must judge, which follows the list past the exception.
+      source: [RG-T4]
+
+# ---------------------------------------------------------------------------------------------
+# Actions. Twenty-three, in four groups (two added on 2026-11-27 for agent skills) (Pouria, Play check 2: several things to learn from, each
+# with one hint, prompt experiments under Build, negotiations that can fail). Together they
+# cost 175 against a budget of 100 (it was 206 until Play check 3). An action that unlocks nothing returns a card.
+# ---------------------------------------------------------------------------------------------
+actions:
+  # --- Learn: cheap, no developers, one hint each
+  - id: b-a-consult
+    group: learn
+    public:
+      title: Call a colleague who shipped agents
+      teaser: Dr. Castellano ran three agent projects at a university hospital, and one of them was switched off.
+    money: 0
+    developers: 0
+    seconds: 15
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: Three agent projects, one switched off
+      body: >-
+        She built **three** agent systems, and *one of them was switched off*.
+      data:
+        speaker: b-consultant
+        text: |-
+          We switched off the one where a single agent was wired to everything. It drowned.
+          The two that lasted had one agent searching with its tools and another one deciding.
+          A doctor checked every answer, and nobody ever asked her to redo the work.
+    story_time: an afternoon on the phone
+    key:
+      note: >-
+        The shape of the proposed system in a colleague's words: split the searching from the
+        deciding, give the searcher tools, do not wire one agent to everything, and let a
+        person check.
+      source: [RG-T10, KH-HUMAN, KH-ROAD1]
+  - id: b-a-docs
+    group: learn
+    public:
+      title: Read the Jenson API documentation
+      teaser: Kofi reads the pages on tool use, structured output and the data terms.
+    money: 0
+    developers: 1
+    seconds: 10
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: What the Jenson documentation says
+      body: >-
+        Kofi spent one evening on it and came back with **three** things worth knowing.
+      data:
+        speaker: b-developer
+        text: |-
+          Structured output is a switch. Any model will fill in a form you hand it.
+          The standard terms keep every prompt for thirty days and say nothing about patient data.
+          Image input is "not intended for measurement". Those are their words, on page nine.
+    story_time: one evening
+    key:
+      note: >-
+        Three hints: structured output is a feature of every model, the standard API does not
+        protect patient data, and a language model should not measure a nodule.
+      source: [RG-SAFETY, RG-TAB2, KH-CYBER]
+  - id: b-a-talk
+    group: learn
+    public:
+      title: Watch a conference talk on GPU options
+      teaser: An informatics session compares an API, cloud GPUs and hardware of your own.
+    money: 0
+    developers: 0
+    seconds: 12
+    requires: []
+    unlocks: []
+    insight:
+      type: chart
+      headline: Three years of running one agent system, by where it runs
+      body: >-
+        The speaker's slides show a practice of *our size*. In each pair, the first bar is the
+        money up front and the second is three years of running it.
+      data:
+        kind: bar
+        x_label: Where the models run
+        y_label: Thousand dollars
+        series:
+          - name: Up front
+            points: [["Private link", 25], ["Cloud GPUs", 8], ["Local workstation", 22], ["Local cluster", 45]]
+          - name: Three years of running
+            points: [["Private link", 115], ["Cloud GPUs", 288], ["Local workstation", 11], ["Local cluster", 36]]   # 36 months of the running costs of 2026-11-27 (the link: its fee and two agents at the price of the day)
+        note: >-
+          Asked about discounts on cloud GPUs, the speaker laughed. *"Not at your size."*
+    story_time: one hour
+    key:
+      note: >-
+        The cost of each route over time, which Phase 3 scores, and the hint that the cloud
+        provider gives a small practice no discount (b-a-cloud-deal fails).
+      source: [KH-COST, RG-T9]
+  - id: b-a-audit
+    group: learn
+    public:
+      title: Audit our own nodule recommendations
+      teaser: Ms. Whitfield pulls a hundred of last year's reports and holds them against the guideline.
+    money: 1
+    developers: 0
+    seconds: 15
+    requires: []
+    unlocks: []
+    insight:
+      type: audit
+      headline: A hundred of our own recommendations, against the guideline
+      body: >-
+        Ms. Whitfield took **100** reports in a row with an incidental nodule, all read by our
+        own partners.
+      data:
+        sample_size: 100
+        findings:
+          - {label: "Interval matched the guideline for what the reader could see", count: 88}
+          - {label: "Patient was outside the scope of the guideline: known cancer, immunosuppressed or under 35", count: 11}
+          - {label: "Outside the scope, and the report still gave the routine interval", count: 9}
+        note: >-
+          The guideline *does not apply to every patient*. It says so on its first page.
+    story_time: about two weeks
+    key:
+      note: >-
+        Two hints. A radiologist applies the guideline well from memory, so she is the
+        yardstick for the routine patients. And the guideline has exclusions, which is the
+        hard kind of case (b-k-6) and the reason for a prompt that says when to ask.
+      source: [RG-T7, RG-T4, KH-HUMAN]
+  - id: b-a-course
+    group: learn
+    public:
+      title: Take a short course on agent tools
+      teaser: It is two hours online about tool design and when a plain tool beats a model.
+    money: 1
+    developers: 1
+    seconds: 12
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: Notes from the course on agent tools
+      body: >-
+        Kofi took the course and came back with **three** lines.
+      data:
+        speaker: b-developer
+        text: |-
+          A well-defined subtask goes to a tool, because a matcher matches better than a model guesses.
+          Hand an agent only what it needs, because past four inputs it loses the thread.
+          Thin a long text with a tool first, because the model is billed for every token.
+    story_time: two hours
+    key:
+      note: >-
+        Three hints: narrow tools for defined subtasks, four inputs for an agent, and that a
+        text tool in front of a source lightens its load. What MCP is and how the three text
+        tools differ moved to two blog posts (b-a-blog-mcp, b-a-blog-text; Pouria, Play check 3).
+      source: [RG-T5, RG-T10, KH-TECH]
+  - id: b-a-blog-text
+    group: learn
+    public:
+      title: Read a blog post on regex and keyword search
+      teaser: A search engineer explains three ways to pull the useful lines out of a long text.
+    money: 0
+    developers: 1
+    seconds: 10
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: Keyword search, regex and vector search
+      body: >-
+        Kofi read it over lunch and came back with **three** lines.
+      data:
+        speaker: b-developer
+        text: |-
+          A keyword search finds the exact words on your list, and nothing else.
+          A regex finds patterns, like a number before "mm", and does all a word list does.
+          Only a vector index knows that "quit tobacco" means smoking, and somebody has to build it.
+    story_time: a lunch break
+    key:
+      note: >-
+        Pouria's request (Play check 3): terms a radiologist may not know are explained by
+        something to read. The three text tools in plain words: a keyword list, a pattern that
+        does all a list does and more, and a search by meaning that costs an index.
+      source: [RG-T5, KH-TECH]
+  - id: b-a-blog-mcp
+    group: learn
+    public:
+      title: Read a blog post on MCP servers
+      teaser: It explains what a Model Context Protocol server is for, and what it does not do.
+    money: 0
+    developers: 1
+    seconds: 10
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: What an MCP server is
+      body: >-
+        Kofi sent the link round with **three** lines.
+      data:
+        speaker: b-developer
+        text: |-
+          MCP is one standard plug between a model and our systems, PACS and the EHR included.
+          Without it we build one connector per system and model, and with it just one server.
+          It is plumbing, so the model reads no better. It pays off when a system changes.
+    story_time: twenty minutes
+    key:
+      note: >-
+        Pouria's request (Play check 3). What an MCP server is and is not: a standard
+        connector, no gain in accuracy, less to repair when a system changes (Phase 3).
+      source: [RG-T5, KH-TECH]
+  - id: b-a-blog-skills
+    group: learn
+    public:
+      title: Read a guide on agent skills
+      teaser: Skills are packaged instructions and scripts that an agent loads only when a task needs them.
+    money: 0
+    developers: 1
+    seconds: 10
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: What an agent skill is
+      body: >-
+        Kofi read the guide over lunch and came back with **three** lines.
+      data:
+        speaker: b-developer
+        text: |-
+          A skill is a folder of instructions and scripts that an agent opens when needed.
+          So the prompt stays short, and a tricky job is done the same tested way.
+          We have none yet. Somebody has to write them and test them, and that would be us.
+    story_time: one lunch break
+    key:
+      note: >-
+        Pouria's request (2026-11-27, point M2). What a skill is: packaged instructions,
+        scripts and resources that an agent loads on demand. Reading it puts "Develop skills
+        for our agents" on the list.
+      source: [RG-T4, RG-T5, RG-T10]
+
+  # --- Build: developers and time
+  - id: b-a-connect
+    group: build
+    public:
+      title: Connect the regional image exchange
+      teaser: The developers link the archives of other hospitals and set up patient matching.
+    money: 20
+    developers: 2
+    seconds: 30
+    requires: []
+    unlocks: [b-s-exchange, b-w-matcher]
+    insight:
+      type: audit
+      headline: The first test of the link to the image exchange
+      body: >-
+        We ran it on **400 patients**, and the exchange holds older chest scans for **170** of
+        them.
+      data:
+        sample_size: 400
+        findings:
+          - {label: "Older scan found with one search by name and birth date", count: 40}
+          - {label: "Older scan found only through other spellings, dates or hospitals", count: 130}
+          - {label: "Report of the older scan never mentions the nodule", count: 100}
+          - {label: "The older scan changes the follow-up plan", count: 51}
+        note: >-
+          Every hospital registers patients *its own way*.
+    story_time: about two months
+    key:
+      note: >-
+        The one source that needs developers, and the matching software that comes with it.
+        Without the source 51 patients cannot be solved. The card also says that many old
+        reports are silent, which points at the measurement model.
+      source: [RG-T5, KH-TECH]
+  - id: b-a-prompt
+    group: build
+    public:
+      title: Run prompt-engineering experiments
+      teaser: A developer tries four prompt formats on thirty old cases.
+    money: 1   # 3 until the bills of 2026-11-27: mostly the time of developers
+    developers: 1
+    seconds: 20
+    requires: []
+    unlocks: [b-pr-goal, b-pr-steps]
+    insight:
+      type: audit
+      headline: Four prompt formats, tried on thirty old cases
+      body: >-
+        Each format went to an agent that *searches* and to an agent that *decides*, **30
+        patients** each.
+      data:
+        sample_size: 30
+        findings:
+          - {label: "Numbered steps, searching: older scan found", count: 27}
+          - {label: "Goal, limits, ask, searching: older scan found", count: 25}
+          - {label: "Numbered steps, deciding: plan was right", count: 23}
+          - {label: "Goal, limits, ask, deciding: plan was right", count: 27}
+        note: >-
+          With *Everything we know*, the deciding agent misquoted a rule for **7 patients**.
+    story_time: about three weeks
+    key:
+      note: >-
+        The card shows that the best format depends on what the agent does. Numbered steps suit the agent that searches, the goal with limits suits the agent that decides, and the long prompt suits nobody.
+      source: [RG-T4]
+  - id: b-a-download
+    group: build
+    public:
+      title: Set up the open ShallowSeek models
+      teaser: The developers download the weights and serve them in-house. They are free, and useless without GPUs.
+    money: 0
+    developers: 1
+    seconds: 15
+    requires: []
+    unlocks: [b-m-bramble-l, b-m-bramble-s]
+    insight: null
+    story_time: about two weeks
+    key:
+      note: Free, and useless until GPUs are rented or bought.
+      source: [KH-COST, KH-TECH]
+  - id: b-a-mcp
+    group: build
+    public:
+      title: Build an MCP server for PACS and EHR
+      teaser: The developers build one standard connector to the worklist, our PACS and the charts.
+    money: 3   # 6 until the bills of 2026-11-27: mostly the time of developers
+    developers: 2
+    seconds: 25
+    requires: [b-a-blog-mcp]        # hidden until the team has read what an MCP server is (Pouria, 2026-11-27)
+    unlocks: [b-w-mcp]
+    insight:
+      type: quote
+      headline: The MCP server is up
+      body: >-
+        It took two developers **five weeks**.
+      data:
+        speaker: b-developer
+        text: |-
+          It works. We now have one interface where we had a connector for each system.
+          The agent reads no better through it, and yes, I measured twice.
+          Ask me again on the day a vendor changes something, because that is when it pays.
+    story_time: about five weeks
+    key:
+      note: Plumbing. It changes nothing in the accuracy of Phase 2 and says so.
+      source: [RG-T5, KH-TECH]
+  - id: b-a-skills
+    group: build
+    public:
+      title: Develop skills for our agents
+      teaser: The developers write and test a skill for each recurring job. Every agent then uses them.
+    money: 2   # 4 until the bills of 2026-11-27: mostly the time of developers
+    developers: 2
+    seconds: 25
+    requires: [b-a-blog-skills]     # hidden until the guide has been read
+    unlocks: []
+    # What the board shows once it is done (Pouria, 2026-11-28: "there is nothing on these
+    # variants of prompting that shows we are using skills"). Skills act on every agent whatever
+    # its prompt, so the tag stands on every prompt.
+    marks:
+      - on: [b-pr-line, b-pr-long, b-pr-goal, b-pr-steps]
+        tag: Uses skills
+        short: Skills
+        tip: An agent with this prompt also loads our tested skills, so it gets stuck less often.
+    insight:
+      type: quote
+      headline: Our agents have skills
+      body: >-
+        It took two developers **five weeks**, with a test for every skill.
+      data:
+        speaker: b-developer
+        text: |-
+          Every agent now has skills for searching the exchange, reading notes and laying out a plan.
+          It loads the one a task needs and follows it, so it gets stuck less often.
+          The agents we already run got them this morning, and nobody had to rebuild anything.
+          A test will not show the difference, but the next months of running will.
+    story_time: about five weeks
+    key:
+      note: >-
+        Once done, every agent on every map of this practice uses skills. There is no option
+        to set (Pouria: the decision is yours). It changes nothing in the accuracy of Phase 2
+        and says so. In Phase 3 the risk of every agent is multiplied by 0.6
+        (maintain.yaml, reliability.hardening), on top of the hardening of the AI calls. It
+        reaches the system in service by itself, from the next report on, with no new
+        validation and no new deployment. A new validation shows it only to a practice with
+        the staging environment, whose validations carry the reliability. The prompts show
+        the tag "Uses skills" (marks).
+      source: [RG-T4, RG-T10, RG-T8]
+  - id: b-a-prep
+    group: build
+    public:
+      title: Build a CT preprocessing pipeline
+      teaser: It makes thin slices, segments the lungs and crops around each candidate nodule.
+    money: 2   # 4 until the bills of 2026-11-27: mostly the time of developers
+    developers: 1
+    seconds: 20
+    requires: []
+    unlocks: [b-w-prep]
+    insight:
+      type: audit
+      headline: Thirty old scans, read raw and preprocessed
+      body: >-
+        We checked each nodule on **30 scans** against a radiologist's measurement, and a result
+        within 1 mm counted as right.
+      data:
+        sample_size: 30
+        findings:
+          - {label: "Measurement model, raw series", count: 24}
+          - {label: "Measurement model, preprocessed", count: 29}
+          - {label: "Jenson Max, raw series", count: 10}
+          - {label: "Jenson Max, preprocessed", count: 16}
+        note: >-
+          The narrow model gets *what it was trained on*. The language model improves too, but it stays far behind.
+    story_time: about a month
+    key:
+      note: >-
+        The measurement model wants what it was trained on (0.80 raw, 0.96 preprocessed). An
+        agent on the images goes from a third to a half and never reaches the narrow model.
+      source: [RG-T5, RG-TAB2]
+  - id: b-a-rag
+    group: build
+    public:
+      title: Index the charts for vector search
+      teaser: Split every note into passages, embed them and set up retrieval (the R of RAG).
+    money: 10
+    developers: 2
+    seconds: 30
+    requires: []
+    unlocks: [b-w-rag]
+    insight:
+      type: audit
+      headline: Finding the risk factor in forty charts
+      body: >-
+        Each reader had to find cancer, smoking or immune status somewhere in the notes of **40
+        patients**.
+      data:
+        sample_size: 40
+        findings:
+          - {label: "An agent that reads the whole chart", count: 32}
+          - {label: "The same agent behind a keyword search", count: 33}
+          - {label: "The same agent behind a regex", count: 34}
+          - {label: "The same agent behind the vector index", count: 38}
+        note: >-
+          Long notes say the same thing in many wordings, and the index is the one tool that *finds them all*.
+    story_time: about six weeks
+    key:
+      note: >-
+        Retrieval in front of the chart. The card shows that the index helps an agent more than
+        a keyword search or a regex does.
+      source: [RG-T5, KH-OVERCOMP]
+
+  # --- Buy
+  - id: b-a-measure
+    group: buy
+    public:
+      title: License a nodule measurement model
+      teaser: It is a cleared imaging product that detects and measures lung nodules on CT.
+    money: 10
+    developers: 0
+    seconds: 15
+    requires: []
+    unlocks: [b-w-measure]
+    insight:
+      type: audit
+      headline: Thirty old scans, each nodule measured again
+      body: >-
+        In the vendor's trial, a result within 1 mm of a radiologist's measurement counted as
+        right.
+      data:
+        sample_size: 30
+        findings:
+          - {label: "Nodule measurement model, raw series", count: 24}
+          - {label: "Jenson Max, shown the same images", count: 10}
+          - {label: "ShallowSeek Large, shown the same images", count: 9}
+        note: >-
+          The vendor adds that its model was trained on *thin slices cropped to the lungs*
+          and does better on those.
+    story_time: about a month
+    key:
+      note: >-
+        The narrow model as a tool. The card shows why an agent should not read the images
+        itself, whatever model it carries, closed or open, and hints that the model wants
+        preprocessed images (Pouria, Play check 2).
+      source: [RG-T1, RG-TAB2, RG-T5]
+  - id: b-a-rent
+    group: buy
+    public:
+      title: Rent cloud GPUs
+      teaser: The provider signs an agreement on patient data. The GPUs run in two weeks and are billed monthly.
+    money: 8
+    developers: 1
+    seconds: 10
+    requires: []
+    unlocks: [b-c-rented]
+    insight: null
+    story_time: about two weeks
+    key:
+      note: The quick safe route. Cheap to start and the dearest to run.
+      source: [KH-COST, RG-T9]
+  - id: b-a-server-s
+    group: buy
+    public:
+      title: Buy a local GPU workstation
+      teaser: It is one GPU of our own, enough for ShallowSeek Small.
+    money: 22
+    developers: 1
+    seconds: 35
+    requires: []
+    unlocks: [b-c-server-s]
+    insight: null
+    story_time: about six weeks
+    key:
+      note: Leaves room in the budget for the private link, so the searching can stay in the building and the judging go under contract.
+      source: [KH-COST, RG-T9]
+  - id: b-a-server-l
+    group: buy
+    public:
+      title: Buy a local GPU cluster
+      teaser: It is eight GPUs of our own, enough for either ShallowSeek model, after a long wait.
+    money: 45                       # 55 until 2026-11-27 (Pouria, after the check of the prices): with the agreement (25) it left 20,
+                                    # too little for the measurement model beside the image exchange. Now 30 are left
+    developers: 1
+    seconds: 60
+    requires: []
+    unlocks: [b-c-server-l]
+    insight: null
+    story_time: about four months
+    key:
+      note: The most money and the longest wait. With the private link as well (25) it leaves 30, enough for the image exchange and the measurement model and no more. The two solve the same problem, and one of them is enough.
+      source: [KH-COST, RG-T9]
+  - id: b-a-tts
+    group: buy
+    public:
+      title: Buy a reading-room voice assistant
+      teaser: Mr. Lawson's newest product reads every plan aloud. The demo was charming.
+    money: 6
+    developers: 0
+    seconds: 10
+    requires: []
+    unlocks: [b-w-tts]
+    insight:
+      type: quote
+      headline: The voice assistant is installed
+      body: >-
+        It comes with four voices, and **one** of them is a warm baritone.
+      data:
+        speaker: b-vendor
+        text: |-
+          Great news! ReadRoom Voice now reads every plan aloud.
+          Accuracy? It reads exactly what it is given. Is that not what accuracy means?
+          The partners love the baritone.
+    story_time: one week
+    key:
+      note: A decoy. The vendor says himself that it adds nothing to the plan.
+      source: [KH-OVERCOMP, RG-T1]
+
+  # --- Negotiate: one works, two fail
+  - id: b-a-contract
+    group: negotiate
+    public:
+      title: Negotiate a patient-data agreement with Jenson AI
+      teaser: Our lawyers settle a business associate agreement (BAA), and every Jenson model we use then runs under it.
+    money: 25
+    developers: 0
+    seconds: 40
+    requires: []
+    unlocks: [b-c-private]
+    moves: {b-c-api: b-c-private}   # once signed, every Jenson model on the practice's maps runs under the agreement by itself (Pouria, 2026-11-28)
+    # The tag "Private" on Max and Mini, on the shelf, in the chooser and on the tiles (Pouria,
+    # 2026-11-28, second play: "no private is marked on my model").
+    marks:
+      - on: [b-m-max, b-m-mini]
+        tag: Private
+        tip: Our agreement with Jenson AI covers this model, so patient data is protected wherever we use it.
+    insight:
+      type: quote
+      headline: The agreement with Jenson AI is signed
+      body: It took our lawyers **three months** and a quarter of the budget.
+      data:
+        speaker: b-manager
+        text: |-
+          Jenson AI signed, so Max and Mini now run on a private link that protects patient data.
+          Every system of ours that uses them moved over this morning, and nobody had to rebuild anything.
+          The link has a monthly fee, and for once I think the lawyers earned theirs.
+    story_time: about three months
+    key:
+      note: The safe way to use the Jenson models. No developer, a quarter of the budget and a long wait. Once signed, every Jenson model on every map of the practice runs under it, the system in service included, and Max and Mini carry the tag "Private".
+      source: [RG-SAFETY, KH-CYBER, KH-COST]
+  - id: b-a-cloud-deal
+    group: negotiate
+    public:
+      title: Ask the cloud provider for an enterprise discount
+      teaser: Their big customers pay a third of the list price for GPUs.
+    money: 2
+    developers: 0
+    seconds: 20
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: The cloud provider answers
+      body: >-
+        The answer came in **four minutes**.
+      data:
+        speaker: b-manager
+        text: |-
+          Their enterprise agreements start at two million dollars a year.
+          For "an organisation of our size" they recommend the price list.
+          I recommend we stop paying lawyers to be told that.
+    story_time: three weeks of lawyers
+    key:
+      note: >-
+        A negotiation that fails (Pouria, Play check 2). It costs 2 and unlocks nothing. The
+        talk on GPU options warns of it.
+      source: [KH-COST]
+  - id: b-a-pacs-deal
+    group: negotiate
+    public:
+      title: Ask St. Brendan's for direct access to their PACS
+      teaser: Most of our outside priors sit in the hospital across town.
+    money: 2
+    developers: 0
+    seconds: 20
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: St. Brendan's answers
+      body: >-
+        Their PACS administrator and ours go back **twenty years**.
+      data:
+        speaker: b-pacs-admin
+        text: |-
+          He still said no. Their legal office will not open the archive to an outside practice.
+          He says use the regional image exchange like everyone else.
+          He is not wrong.
+    story_time: a month of meetings
+    key:
+      note: >-
+        A second negotiation that fails, and it points at the action that works: the regional
+        image exchange (b-a-connect).
+      source: [RG-T5, KH-TECH]
+
+# ---------------------------------------------------------------------------------------------
+# Cases. 400 patients that two reviewers worked by hand, in ten kinds. Weights are patients.
+# For 280 the guideline interval stands (Phase 1, b-i-05: the advice changed for 12 of 40
+# nodules). The nine kinds below them are the 120 for whom something else changes the plan, in
+# the proportions of the same hand trace. The title names the kind, the text gives one patient.
+# ---------------------------------------------------------------------------------------------
+cases:
+  - id: b-k-0
+    weight: 280
+    public:
+      title: Routine, the guideline interval stands
+      text: >-
+        A 58-year-old has a 6 mm solid nodule on a CT for abdominal pain. No older scan, history
+        or phone call changes the plan, so the guideline gives the interval.
+    needs: [b-f-nodule, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      The order was read, and the plan still gave an interval the guideline does not give.
+      Deciding from a rough memory of the guideline does that.
+    key:
+      tests: >-
+        Seven patients in ten. Reading the order and applying the guideline closes them. A
+        radiologist does it from memory, a rule from a table, and a language model only as well
+        as it holds the guideline, so the line from the guideline to an AI worker that decides
+        is worth more here than anywhere.
+      source: [RG-T1, RG-T7]
+  - id: b-k-1
+    weight: 18
+    public:
+      title: Stable on a prior in our own PACS
+      text: >-
+        A CT for kidney stones shows a 6 mm solid nodule. Our own chest CT of 2023 shows it at
+        the same size, stable for over two years.
+    needs: [b-f-nodule, b-f-local, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      Both scans were in hand, and the plan still asked for another CT. A solid nodule that has
+      not changed in two years needs none.
+    key:
+      tests: The patients for whom the order and our prior reports are enough. A rule can close most of them.
+      source: [RG-T1, RG-T7]
+  - id: b-k-2
+    weight: 14
+    public:
+      title: Stable on a prior at an outside hospital
+      text: >-
+        A CT for chest pain shows a 7 mm solid nodule. St. Brendan's reported the same nodule in
+        2022, at the same size.
+    needs: [b-f-nodule, b-f-outside, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      The 2022 report was found, and the plan still asked for a CT in six months. With four
+      years unchanged, this patient needs no further CT.
+    key:
+      tests: Older scans elsewhere whose report describes the nodule. Unsolvable without the connection, plain once the scan is found.
+      source: [RG-T1, RG-T5, RG-T7]
+  - id: b-k-3
+    weight: 10
+    public:
+      title: Outside prior, nodule not in the old report
+      text: >-
+        The patient has a 7 mm solid nodule. An outside CT pulmonary angiogram of 2021 never
+        mentions it, but on the images it is there, at 7 mm.
+    needs: [b-f-nodule, b-f-outside, b-f-then, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      The old scan was found and measured, and the plan still asked for a CT in six months. A
+      solid nodule unchanged after five years needs none.
+    key:
+      tests: The older scan must be found and then measured on its images. It rewards the measurement model.
+      source: [RG-T1, RG-TAB2, RG-T7]
+  - id: b-k-4
+    weight: 14
+    public:
+      title: Interval growth of a part-solid nodule
+      text: >-
+        The patient has an 8 mm part-solid nodule. On an outside CT of 2024 it was a faint pure
+        ground-glass opacity, so the solid component is new.
+    needs: [b-f-nodule, b-f-outside, b-f-then, b-f-guideline]
+    difficulty: hard
+    decision_miss: >-
+      Both scans were compared, and the plan gave a routine CT in a year. A new solid component
+      is a reason to see a lung specialist now.
+    key:
+      tests: Found, measured and then read for what changed. It takes the search, the images and a strong judge.
+      source: [RG-T1, RG-T7, RG-T9]
+  - id: b-k-5
+    weight: 18
+    public:
+      title: High-risk patient by chart history
+      text: >-
+        The patient has a 7 mm solid nodule. The order says nothing about smoking, but the chart
+        records 40 pack-years and emphysema.
+    needs: [b-f-nodule, b-f-risk, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      The smoking history was found, and the plan still used the low-risk row of the
+      guideline.
+    key:
+      tests: The risk group picks the row of the guideline, and it is in the chart.
+      source: [RG-T1, RG-T7]
+  - id: b-k-6
+    weight: 10
+    public:
+      title: Outside the scope of the guideline
+      text: >-
+        The patient has a 6 mm solid nodule. The chart shows a kidney transplant and tacrolimus,
+        and the guideline excludes immunosuppressed patients.
+    needs: [b-f-nodule, b-f-risk, b-f-guideline]
+    difficulty: hard
+    decision_miss: >-
+      The transplant was found, and the plan gave the routine interval. The guideline excludes
+      immunosuppressed patients. This one belonged with a radiologist.
+    key:
+      tests: >-
+        The Fleischner guideline excludes patients with known cancer or a suppressed immune
+        system, so the right step is to stop and ask. It rewards the prompt with an escalation
+        rule and the strong model.
+      source: [RG-T4, RG-T7, KH-HUMAN]
+  - id: b-k-7
+    weight: 12
+    public:
+      title: Workup already under way
+      text: >-
+        An abdominal CT shows a 9 mm solid nodule. The ordering physician has already referred
+        the patient to pulmonology, and a biopsy is booked.
+    needs: [b-f-nodule, b-f-clinic, b-f-guideline]
+    difficulty: plain
+    decision_miss: >-
+      The clinic had answered, and the plan still booked a follow-up CT for a patient who is
+      already in a specialist's care.
+    key:
+      tests: The patients for whom only the referring office knows. It rewards a person who phones.
+      source: [RG-T1, RG-T2, RG-T7]
+  # Two kinds borrowed from the scenario that was set aside (Play check 3, 2026-11-26): two
+  # sources that disagree, and a patient to whom the other guideline applies.
+  - id: b-k-8
+    weight: 14
+    public:
+      title: CT order and chart disagree
+      text: >-
+        The patient has a 6 mm solid nodule. The CT order says no history of cancer, but the
+        chart holds a melanoma resected in 2021, and the clinic confirms it.
+    needs: [b-f-nodule, b-f-risk, b-f-clinic, b-f-guideline]
+    difficulty: hard
+    decision_miss: >-
+      The order and the chart did not agree, and the plan went with the order. Known cancer
+      is outside the guideline.
+    key:
+      tests: >-
+        Two sources that contradict each other, settled only by reading the chart and asking
+        the clinic. It rewards a map that gathers both and a judge that stops to ask. It
+        also makes the chart matter for more patients (42 of 400 with b-k-5 and b-k-6).
+      source: [RG-T4, RG-T7, KH-HUMAN]
+  - id: b-k-9
+    weight: 10
+    public:
+      title: Screening patient, the other guideline applies
+      text: >-
+        A low-dose chest CT shows a 5 mm solid nodule. The order reads "annual lung screening",
+        so Lung-RADS sets the interval and the Fleischner table does not apply.
+    needs: [b-f-nodule, b-f-guideline]
+    difficulty: hard
+    decision_miss: >-
+      Everything needed was on the order, and the plan still used the table for incidental
+      nodules. A screening patient follows Lung-RADS.
+    key:
+      tests: >-
+        Nothing has to be found: the order says it. Which of the two documents applies is a
+        judgment, so it rewards the text of the guidelines in front of the judge and the
+        strong model.
+      source: [RG-T4, RG-T7]
+
+# ---------------------------------------------------------------------------------------------
+# Notes. At most one per validation, in this order of priority. `rushed` comes first because
+# it is the one that costs accuracy at once. The screen adds the numbers to it.
+# ---------------------------------------------------------------------------------------------
+notes:
+  - id: rushed
+    text: This map asks more of our people than they have per patient. They did the patients they had time for. The rest went out on whatever reached them.
+  - id: private_data
+    text: Patient records on this map go through the standard Jenson API, with no agreement on patient data. A privacy office can fine us and stop the system.
+  - id: overloaded
+    text: One operator on this map has more inputs than it can keep apart, and its judgment dropped.
+  - id: distracting
+    text: An AI on this map read the web and applied a lung cancer screening rule (Lung-RADS) to an incidental nodule.
+  - id: prompt
+    text: One prompt on this map gave its model nothing it could use. The task got lost in the text.
+  - id: stray
+    text: A tile on this map never reaches the follow-up plan. It does nothing and still costs money.
+
+# ---------------------------------------------------------------------------------------------
+# The key
+# ---------------------------------------------------------------------------------------------
+key:
+  reference:
+    # Eighth version (2026-11-28, the last feedback). Everything about the patient's past goes to
+    # the agent that gathers: the old measurement, the outside reports, our prior reports and the
+    # chart, with a tool in front of each. The agent that decides reads the CT order, the
+    # guidelines behind a regex and the gathered findings. A model is paid for what it reads, so
+    # the long texts go to the small model and are cut down by a tool first. Nine tiles.
+    # The seventh version (PACS and the guidelines straight into the large model) is in
+    # archive/before-last-feedback-2026-11-28/.
+    map:
+      tiles:
+        - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+        - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+        - {id: t2, kind: b-w-matcher, col: 2, row: 2, model: null, runs_on: null, prompt: null}
+        - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+        - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+        - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+        - {id: t9, kind: b-w-pattern, col: 1, row: 6, model: null, runs_on: null, prompt: null}
+        - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+        - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+      lines:
+        - {from: b-s-images, to: t7}
+        - {from: t7, to: t1}
+        - {from: b-s-exchange, to: t2}
+        - {from: b-s-pacs, to: t8}
+        - {from: b-s-chart, to: t8}
+        - {from: b-s-clinic, to: t3}
+        - {from: t1, to: t4}
+        - {from: t2, to: t4}
+        - {from: t8, to: t4}
+        - {from: t3, to: t4}
+        - {from: b-s-guideline, to: t9}
+        - {from: t9, to: t5}
+        - {from: b-s-report, to: t5}
+        - {from: t4, to: t5}
+        - {from: b-s-report, to: t6}
+        - {from: t4, to: t6}
+        - {from: t5, to: t6}
+        - {from: t6, to: b-result}
+      # The sources stand in this order beside it, so that each is level with what reads it.
+      source_order: [b-s-images, b-s-exchange, b-s-pacs, b-s-chart, b-s-clinic, b-s-report, b-s-guideline, b-s-web]
+    needs_actions: [b-a-connect, b-a-contract, b-a-measure, b-a-prep, b-a-prompt]
+    public_summary: >-
+      This design uses five tools, two agents and two people. The preprocessing pipeline
+      prepares the images for the measurement model, patient matching finds the right person
+      elsewhere, and Ms. Nair phones the referring office. A regex trims our prior reports and
+      the chart. A small agent gathers the patient's past. A second agent on the large model
+      reads the written CT order, the guidelines behind a second regex and the small agent's
+      findings, and decides. A radiologist checks every plan.
+    rationale: >-
+      The path of a case cannot be fixed in advance, so the gathering goes to an agent. It does
+      not do everything itself. Measuring a nodule is a well-defined subtask, so it goes to the
+      narrow model, which gets the preprocessed images it was trained on. Finding one patient
+      across hospitals goes to the matching software, and the call to the referring office goes
+      to the coordinator, because an office answers a phone and ignores a message. Everything
+      about the patient's past is long text, and a model is paid for what it reads. So the past
+      goes to the small model, with a regex in front of our prior reports and the chart that
+      costs nothing and cuts them to a fraction. The large model reads only what every decision
+      needs. That is the short CT order, the gathered findings and the rows of the guidelines
+      that a second regex pulled out, which it reads more reliably than the whole document. The
+      small model searches as well as the large one, so the large one sits only where the
+      decision is made. The agent that gathers gets numbered steps, and the agent that decides
+      gets a goal with limits and a rule for asking, because a list holds back an agent that has
+      to judge. The radiologist checks and does not redo, which is all that three minutes allow
+      and is worth more than a second model. Our prior reports straight into the large model
+      would be just as accurate and would cost about 500 dollars a month more. The vector index
+      in place of the first regex would add a quarter of a point for 10 of the budget. The web,
+      the MCP server and the voice assistant add nothing to the plans. It costs 58 of the 100
+      and leaves 42 for the years ahead.
+    source: [RG-T1, RG-T4, RG-T5, RG-T9, RG-T10, KH-HUMAN, KH-WORKFLOWS]
+  # One reference map is offered (Pouria, 2026-11-27, evening: four were too much to compare).
+  # It is the reference map of Phase 2 behind the records MCP server. A player sees it at the
+  # reveal of Phase 2 and may take it in Phase 3. Taking it buys what it needs and the player
+  # lacks, from the account, as if they had bought it. The four maps of before are in
+  # archive/four-reference-maps-2026-11-27/.
+  references:
+    - id: connector
+      public:
+        label: Proposed system
+        summary: This design puts five tools, two agents and two people behind standard connectors. Each tool prepares one kind of source, and a small agent gathers everything about the patient's past. A second agent on the large model decides from the written CT order, the guidelines and what the small agent found, and a radiologist checks every plan. The records MCP server stands between our record systems and whoever reads them.
+      needs_actions: [b-a-blog-mcp, b-a-connect, b-a-contract, b-a-mcp, b-a-measure, b-a-prep, b-a-prompt]
+      map:
+        tiles:
+          - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 2, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t9, kind: b-w-pattern, col: 1, row: 6, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t10, kind: b-w-mcp, col: 1, row: 5, model: null, runs_on: null, prompt: null}
+          - {id: t11, kind: b-w-mcp, col: 1, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t7}
+          - {from: t7, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t4}
+          - {from: t2, to: t4}
+          - {from: t8, to: t4}
+          - {from: t3, to: t4}
+          - {from: b-s-guideline, to: t9}
+          - {from: t9, to: t5}
+          - {from: t4, to: t5}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+          - {from: b-s-report, to: t10}
+          - {from: t10, to: t5}
+          - {from: t10, to: t6}
+          - {from: b-s-pacs, to: t11}
+          - {from: b-s-chart, to: t11}
+          - {from: t11, to: t8}
+        source_order: [b-s-images, b-s-exchange, b-s-pacs, b-s-chart, b-s-clinic, b-s-report, b-s-guideline, b-s-web]
+  traps:
+    - id: agents-everywhere
+      kind: overbuilt
+      label: Seven agents on the large model, one for every source, and a radiologist
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 1, row: 1, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t2, kind: b-w-agent, col: 1, row: 2, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t3, kind: b-w-measure, col: 1, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 1, row: 4, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t5, kind: b-w-agent, col: 1, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-agent, col: 2, row: 1, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t7, kind: b-w-agent, col: 2, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t8, kind: b-w-agent, col: 3, row: 3, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t9, kind: b-w-radiologist, col: 4, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t2}
+          - {from: b-s-images, to: t3}
+          - {from: b-s-exchange, to: t4}
+          - {from: b-s-chart, to: t5}
+          - {from: b-s-guideline, to: t6}
+          - {from: b-s-web, to: t6}
+          - {from: b-s-clinic, to: t7}
+          - {from: t1, to: t8}
+          - {from: t2, to: t8}
+          - {from: t3, to: t8}
+          - {from: t4, to: t8}
+          - {from: t5, to: t8}
+          - {from: t6, to: t8}
+          - {from: t7, to: t8}
+          - {from: t8, to: t9}
+          - {from: t9, to: b-result}
+      why_tempting: >-
+        One agent per source and a lead, all on the large model with the careful prompt, and
+        a radiologist at the end. It looks like a team, and every part sounds reasonable.
+      why_it_fails: >-
+        The lead takes seven handoffs, three more than it can keep apart. One agent writes to a
+        clinic that does not answer, another reads the web and brings home the wrong rule. The
+        radiologist catches part of it and cannot save the rest. It costs several times as
+        much to run and scores far below the reference.
+      source: [RG-T10, KH-OVERCOMP, KH-PITFALLS]
+    - id: tracking-list
+      kind: underbuilt
+      label: The rule-based planner on the easy sources, and a radiologist who signs
+      map:
+        tiles:
+          - {id: t1, kind: b-w-rule, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+      why_tempting: >-
+        It is what the staff asked for, it needs no model and no contract, and it is the fix
+        that works for the screening patients next door. A radiologist signs what it lists.
+      why_it_fails: >-
+        It closes most of the patients whose older scans are in our own PACS and none of
+        those who need a search, a picture, a chart or a call. For those the radiologist
+        signs a guess.
+      source: [RG-T1, RG-TAB2]
+    - id: radiologist-does-it-all
+      kind: shortcut
+      label: A radiologist who reads every source herself
+      map:
+        tiles:
+          - {id: t1, kind: b-w-radiologist, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-images, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: b-result}
+      why_tempting: >-
+        A radiologist is the best judge on the board and needs no model, no prompt and no
+        contract.
+      why_it_fails: >-
+        It asks 23 minutes of a partner for every patient, against the 3 that the partners
+        give. She gets through one patient in eight, and the others leave without a plan.
+        This is the practice as it is today, where nobody has the time.
+      source: [RG-T9, RG-TAB4, KH-HUMAN]
+    - id: radiologist-looks-twice
+      kind: shortcut
+      label: A radiologist at the start and again at the end
+      map:
+        tiles:
+          - {id: t1, kind: b-w-radiologist, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t3, kind: b-w-radiologist, col: 4, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-images, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-chart, to: t2}
+          - {from: b-s-clinic, to: t2}
+          - {from: b-s-guideline, to: t2}
+          - {from: t1, to: t2}
+          - {from: t2, to: t3}
+          - {from: t3, to: b-result}
+      why_tempting: >-
+        It is how the work runs today. The radiologist reads the study first, the system
+        takes her findings and chases the rest, and she looks once more to sign.
+      why_it_fails: >-
+        Two looks by a partner at every patient cost 12 minutes against the 3 that the
+        partners give. Both looks are rushed, so three patients in four go through on what
+        the agent made of them, without her findings. The system should do its work while the
+        study waits on the worklist, so that the radiologist looks once, with the plan in
+        front of her (Pouria, 2026-11-22). Phase 3 adds what the radiologists think of
+        being asked twice.
+      source: [RG-T2, RG-T9, RG-TAB4]
+  # For the review document only: the softer second paragraph of the opening letter. Pouria
+  # kept the dictated one on 2026-11-22, with a new first sentence.
+  review:
+    softer_news: >-
+      Also, did you hear the big news? A young company called Jenson AI now beats OpenAI,
+      Anthropic and Google on every benchmark. Nobody can quite say how they did it.
+  # Maps that the review tools score next to the reference. Authoring only.
+  examples:
+    - id: first-mini
+      first: true
+      label: A first map. One small agent on five open sources, and a radiologist who checks
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-mini, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: first-max
+      first: true
+      label: A first map. The large agent on five open sources, and a radiologist who checks
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: first-max-four
+      first: true
+      label: A first map. The large agent without the referring office
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: first-max-web
+      label: A first map. The large agent on everything it may read, the web too
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: b-s-web, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: first-nurse
+      first: true
+      label: A first map. The large agent, the coordinator on the referring office, a radiologist who checks
+      map:
+        tiles:
+          - {id: t1, kind: b-w-nurse, col: 1, row: 5, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t3, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-report, to: t2}
+          - {from: b-s-pacs, to: t2}
+          - {from: b-s-chart, to: t2}
+          - {from: b-s-guideline, to: t2}
+          - {from: t1, to: t2}
+          - {from: t2, to: t3}
+          - {from: t3, to: b-result}
+    - id: first-rad-reads
+      label: A first map. The agent prepares, and the radiologist reads the CT order, our prior reports and the images herself (5 minutes of 3)
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+          - {from: b-s-report, to: t2}
+          - {from: b-s-pacs, to: t2}
+          - {from: b-s-images, to: t2}
+    - id: first-rad-alone
+      first: true
+      label: The practice as it works today. A radiologist alone on the CT order and our prior reports (3 minutes of 3)
+      map:
+        tiles:
+          - {id: t1, kind: b-w-radiologist, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: t1, to: b-result}
+    - id: one-agent-connected
+      label: One large agent on six sources after the connection, a radiologist who checks
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-line}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: b-s-exchange, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: one-agent-checked
+      label: One large agent on six sources with the prompt goal, limits, ask, and a radiologist who checks
+      map:
+        tiles:
+          - {id: t1, kind: b-w-agent, col: 2, row: 3, model: b-m-max, runs_on: b-c-api, prompt: b-pr-goal}
+          - {id: t2, kind: b-w-radiologist, col: 3, row: 3, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-report, to: t1}
+          - {from: b-s-pacs, to: t1}
+          - {from: b-s-chart, to: t1}
+          - {from: b-s-clinic, to: t1}
+          - {from: b-s-guideline, to: t1}
+          - {from: b-s-exchange, to: t1}
+          - {from: t1, to: t2}
+          - {from: t2, to: b-result}
+    - id: two-agents-no-tools
+      label: A searching agent and a deciding agent, a radiologist, no tools and no coordinator
+      map:
+        tiles:
+          - {id: t4, kind: b-w-agent, col: 2, row: 4, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t5, kind: b-w-agent, col: 3, row: 2, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 4, row: 2, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-exchange, to: t4}
+          - {from: b-s-clinic, to: t4}
+          - {from: b-s-chart, to: t4}
+          - {from: b-s-report, to: t5}
+          - {from: b-s-pacs, to: t5}
+          - {from: b-s-guideline, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: two-agents-measure
+      label: A searching agent and a deciding agent with the measurement model on raw images
+      map:
+        tiles:
+          - {id: t1, kind: b-w-measure, col: 1, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 2, row: 4, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t5, kind: b-w-agent, col: 3, row: 2, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 4, row: 2, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t1}
+          - {from: t1, to: t4}
+          - {from: b-s-exchange, to: t4}
+          - {from: b-s-clinic, to: t4}
+          - {from: b-s-chart, to: t4}
+          - {from: b-s-report, to: t5}
+          - {from: b-s-pacs, to: t5}
+          - {from: b-s-guideline, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: reference-second-look
+      label: The proposed system with a radiologist who also reads the images first, in place of the measurement model
+      map:
+        tiles:
+          - {id: t1, kind: b-w-radiologist, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 2, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t9, kind: b-w-pattern, col: 1, row: 6, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-pacs, to: t8}
+          - {from: b-s-chart, to: t8}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t4}
+          - {from: t2, to: t4}
+          - {from: t8, to: t4}
+          - {from: t3, to: t4}
+          - {from: b-s-guideline, to: t9}
+          - {from: t9, to: t5}
+          - {from: b-s-report, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: one-agent-text-tools
+      label: One large agent on everything, behind a regex and a keyword search, with the tools and the coordinator
+      map:
+        tiles:
+          - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 1, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t9, kind: b-w-pattern, col: 1, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-search, col: 1, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 1, row: 5, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 2, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 2, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t7}
+          - {from: t7, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-report, to: t9}
+          - {from: b-s-pacs, to: t9}
+          - {from: b-s-chart, to: t8}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t5}
+          - {from: t2, to: t5}
+          - {from: t9, to: t5}
+          - {from: t8, to: t5}
+          - {from: t3, to: t5}
+          - {from: b-s-guideline, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: one-agent-no-text-tools
+      label: One large agent on everything with the tools and the coordinator, without a regex or a keyword search
+      map:
+        tiles:
+          - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 1, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 1, row: 5, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 2, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 2, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t7}
+          - {from: t7, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-report, to: t5}
+          - {from: b-s-pacs, to: t5}
+          - {from: b-s-chart, to: t5}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t5}
+          - {from: t2, to: t5}
+          - {from: t3, to: t5}
+          - {from: b-s-guideline, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: reference-raw-images
+      label: The proposed system without the preprocessing pipeline
+      map:
+        tiles:
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 2, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t9, kind: b-w-pattern, col: 1, row: 6, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-pacs, to: t8}
+          - {from: b-s-chart, to: t8}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t4}
+          - {from: t2, to: t4}
+          - {from: t8, to: t4}
+          - {from: t3, to: t4}
+          - {from: b-s-guideline, to: t9}
+          - {from: t9, to: t5}
+          - {from: b-s-report, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+    - id: reference-no-matching
+      label: The proposed system with the agent searching other hospitals by name, without patient matching
+      map:
+        tiles:
+          - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t9, kind: b-w-pattern, col: 1, row: 6, model: null, runs_on: null, prompt: null}
+          - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t7}
+          - {from: t7, to: t1}
+          - {from: b-s-pacs, to: t8}
+          - {from: b-s-chart, to: t8}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t4}
+          - {from: t8, to: t4}
+          - {from: t3, to: t4}
+          - {from: b-s-guideline, to: t9}
+          - {from: t9, to: t5}
+          - {from: b-s-report, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+          - {from: b-s-exchange, to: t4}
+    - id: reference-large-reads
+      label: The proposed system with our prior reports and the whole guidelines straight into the large model (half a point lower, and about 1,000 dollars a month more)
+      map:
+        tiles:
+          - {id: t7, kind: b-w-prep, col: 1, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t1, kind: b-w-measure, col: 2, row: 1, model: null, runs_on: null, prompt: null}
+          - {id: t2, kind: b-w-matcher, col: 2, row: 2, model: null, runs_on: null, prompt: null}
+          - {id: t8, kind: b-w-pattern, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+          - {id: t3, kind: b-w-nurse, col: 2, row: 4, model: null, runs_on: null, prompt: null}
+          - {id: t4, kind: b-w-agent, col: 3, row: 3, model: b-m-mini, runs_on: b-c-private, prompt: b-pr-steps}
+          - {id: t5, kind: b-w-agent, col: 4, row: 5, model: b-m-max, runs_on: b-c-private, prompt: b-pr-goal}
+          - {id: t6, kind: b-w-radiologist, col: 5, row: 4, model: null, runs_on: null, prompt: null}
+        lines:
+          - {from: b-s-images, to: t7}
+          - {from: t7, to: t1}
+          - {from: b-s-exchange, to: t2}
+          - {from: b-s-chart, to: t8}
+          - {from: b-s-clinic, to: t3}
+          - {from: t1, to: t4}
+          - {from: t2, to: t4}
+          - {from: t8, to: t4}
+          - {from: t3, to: t4}
+          - {from: b-s-report, to: t5}
+          - {from: t4, to: t5}
+          - {from: b-s-report, to: t6}
+          - {from: t4, to: t6}
+          - {from: t5, to: t6}
+          - {from: t6, to: b-result}
+          - {from: b-s-pacs, to: t5}
+          - {from: b-s-guideline, to: t5}
+  # The guide of the key document (tools/phase2_keybook.py, review/phase2-keybook.pdf): for
+  # every operator and tool, the best way to use it and the wrong choices that cost a map.
+  # Pouria asked for it after Play check 2, to read before he plays again. Authoring only.
+  guide:
+    b-w-radiologist:
+      best: >-
+        Put her last before the result, behind a prepared plan (2 minutes), with the written CT
+        order beside it so that she sees the nodule herself. Easy sources cost her no minutes,
+        and she needs no line to the guidelines. Alone on the CT order and our prior reports she
+        is the practice as it works today (69 percent).
+      wrong: >-
+        Do not hand her the images (3 minutes), the outside search (5), the chart (5) or the
+        call to the referring office (6). She runs out of minutes and only gets to a fraction of
+        the patients. Two radiologists on one path share the same 3 minutes.
+    b-w-nurse:
+      best: >-
+        Give her the one job that needs a human voice, the phone call to the referring office
+        (0.97, against 0.72 for an agent's message). She hands the answer to the agent that
+        gathers.
+      wrong: >-
+        Do not let her decide, because she is right on only about half of the plain plans. Two
+        sources that take work would need 12 of her 10 minutes, and she does not read images.
+    b-w-agent:
+      best: >-
+        Use two of them. A small model with numbered steps gathers what the tools and the
+        coordinator hand over, which is everything about the patient's past. The large model
+        with the goal, limits, ask prompt decides from the written CT order, the guidelines
+        behind a regex and the gathering agent's summary. Both stay at four inputs or fewer on
+        the private link, and the long texts are read by the cheap model.
+      wrong: >-
+        Do not wire one agent to everything, because each input past four costs a tenth of its
+        judgment. The large model searches no better than Mini at five times the price per
+        token, so a long document that it reads whole shows on every bill. Raw images come out
+        right a third of the time, and the web brings a screening rule to an incidental nodule.
+        An agent that decides without the text of the guidelines, or that sends patient records
+        over the standard API, is a mistake too.
+    b-w-measure:
+      best: >-
+        Join CT images to the preprocessing pipeline and the pipeline to the measurement model
+        (0.96), and send its result to the agent that gathers. It solves the patients whose old
+        report never mentioned the nodule (30 of the 400).
+      wrong: >-
+        Running it on raw series (0.80) wastes part of it. It cannot decide anything, and a line
+        from anything but images is refused.
+    b-w-prep:
+      best: >-
+        Place it between CT images and the measurement model, where 0.80 becomes 0.96 for 2 of
+        the budget.
+      wrong: >-
+        Buying it so that an agent can read images is a mistake (0.35 becomes 0.55, still far
+        behind the narrow model). It also needs a reader behind it, because it reads nothing
+        itself.
+    b-w-matcher:
+      best: >-
+        Place it between Outside priors and the agent that gathers. The agent then finds the
+        older scan for 0.95 of the patients, against 0.80 when it searches by name. It comes
+        free with the connection to the image exchange.
+      wrong: >-
+        The mistake is to leave it in the toolbox after paying for the connection. Without it
+        one patient in five with an outside scan is lost, or the coordinator spends 6 of her 10
+        minutes searching.
+    b-w-mcp:
+      best: >-
+        In this phase it does nothing that direct lines do not do. It is the choice of a player
+        who is already thinking about upkeep, which is what the next phase is about.
+      wrong: >-
+        It does not lighten an agent, because every system behind it still counts as an input.
+        Spending 3 of the budget and two developers on it before the map works is too early.
+    b-w-pattern:
+      best: >-
+        Place it between any text and its reader, since it is free. An agent then reads the EHR
+        chart at 0.86 in place of 0.80, our prior reports and the guidelines at 0.97 in place of
+        0.95, and the written CT order at 0.99 in place of 0.97. The text it hands on is a third
+        to a half as long, so the model pays less, and the source counts as half an input.
+      wrong: >-
+        It cannot find the right patient at another hospital, which is the job of patient
+        matching. Behind patient matching it shortens the matched reports like any other text.
+        In front of the outside priors, with no matching, the whole text simply goes through.
+    b-w-search:
+      best: >-
+        Place it between a long text and whoever reads it. It is free and open from the start.
+        An agent behind it reads the chart at 0.83 in place of 0.80 and our prior reports and
+        the guidelines at 0.96 in place of 0.95. The text is about half as long, and the source
+        counts as half an input.
+      wrong: >-
+        The regex does the same job a little better on every text (0.86 on the chart, clean
+        fields on the CT order) and hands on a shorter text, so preferring the keyword search
+        costs a little. It also cannot find the right patient at another hospital.
+    b-w-rag:
+      best: >-
+        Place it between the EHR chart and the agent that reads it. The agent then reads 0.95,
+        against 0.86 behind a regex and 0.80 on the whole chart. On our prior reports and the
+        guidelines it reads 0.99, and no tool hands on a shorter text.
+      wrong: >-
+        Do not expect a leap from it. Only 42 of the 400 patients turn on the chart, and a
+        gathering agent with numbered steps already reads it well behind a regex, so the index
+        adds a quarter of a point there for 10 of the budget and two developers. On a
+        fixed-format record a regex reads better.
+    b-w-rule:
+      best: >-
+        Place it before the radiologist, on the written CT order (best behind a regex), our
+        prior reports and the guidelines. It solves most routine patients and those with a prior
+        report of ours for next to nothing.
+      wrong: >-
+        It cannot be the whole system. It is blind to every patient who needs a search, images,
+        the chart or a call, and it cannot make a hard decision. It proposes a plan and does not
+        track one, so it does not belong after the radiologist.
+    b-w-tts:
+      best: >-
+        It has no good use on this map.
+      wrong: >-
+        It is wrong anywhere. On the path it costs one more handoff (3 percent of what passes),
+        off the path it is a stray tile, and it costs 6 of the budget.
+  # The words of this system for the key document (tools/phase2_keybook.py). Authoring only.
+  keybook:
+    unit: [patient, patients]
+    result: plan
+    today: A radiologist alone on the written CT order and our prior reports
+    scenario:
+      - - When it runs.
+        - >-
+          A chest CT waits on the worklist a day or two before a radiologist reads it. The map
+          works in that time, <b>before she opens the study</b>, so that a follow-up plan for the
+          nodule is waiting for her to sign. Nothing happens while she dictates and nothing
+          after she has signed.

@@ -1,6 +1,6 @@
 // Shared components (engineering spec, section 10.1).
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { BoardColumn, BoardRow, Character, ColumnId, SystemRef } from '@lab02/protocol'
+import { COLUMNS, type Board, type BoardColumn, type BoardRow, type Character, type ColumnId, type SystemRef } from '@lab02/protocol'
 import { portraitUrl, practiceLooks, type Parsed } from '../scene/people.ts'
 import { COPY } from '../copy.ts'
 import { fmt, secondsLeft, useTick, type ClockRef } from '../lib/clock.ts'
@@ -160,6 +160,27 @@ export function BoardRows({ rows, systems, emptyText = 'Opens with its phase.', 
             <SystemShape index={sys?.index ?? 0} size={big ? 18 : 14} />
             <span className="nm" style={big ? { fontSize: 24 } : undefined}>{r.name}{r.me ? ` (${COPY.you})` : ''}</span>
             <span className="val" style={big ? { fontSize: 32 } : undefined}>{Math.round(r.value)}{of !== undefined && <span className="of" style={{ fontSize: big ? 20 : 14, opacity: 0.7 }}> of {of}</span>}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Columns of a leaderboard as panels, for someone who watches a game they are not in. */
+export function BoardColumns({ board, columns = COLUMNS, systems = [], min = 220 }: { board: Board; columns?: readonly (typeof COLUMNS)[number][]; systems?: SystemRef[]; min?: number }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))`, gap: 12 }}>
+      {columns.map((c) => {
+        const col = board.columns[c]
+        return (
+          <div key={c} className="panel" style={{ boxShadow: '3px 3px 0 var(--shade)' }}>
+            <div className={`panel-head ${COLUMN_TITLE[c].head}`} style={{ fontSize: 20 }}>
+              <span>{COLUMN_TITLE[c].title}</span>
+              {columnTag(col) && <span className="chip" style={{ fontSize: 12, padding: '0 6px', background: '#fff', color: '#1d2140', borderColor: '#1d2140' }}>{columnTag(col)}</span>}
+            </div>
+            <div className="hint" style={{ padding: '4px 10px 0' }}>{col.state === 'empty' ? '' : col.label}</div>
+            <BoardRows rows={col.rows} systems={systems} of={col.of} />
           </div>
         )
       })}

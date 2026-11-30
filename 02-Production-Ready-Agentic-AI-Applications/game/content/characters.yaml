@@ -1,0 +1,229 @@
+# The cast. One file for the whole pack. Field definitions are in SCHEMA.md section 5.7.
+# Every person is invented. One health system since 2026-11-26 (Play check 3): the people of
+# system A are in archive/two-systems-2026-11-26/, those of the systems dropped earlier and the
+# characters who lost their interview in archive/dropped-2026-11-18/.
+# Round 8 (2026-11-18): every person has a `look` for their pixel character and `click_lines`
+# for when a player clicks them. `extra: true` marks a person with no interview and no letter.
+# A role must not point at an answer. No click line may touch one of the seven problems.
+
+- id: b-chair
+  system: b
+  public:
+    name: Dr. Amara Okoye
+    role: Managing Partner
+    portrait: b-chair
+  look: {hair: grey, hair_style: short, skin: dark, top: navy, detail: glasses}
+  click_lines:
+    - "Bring me a number and I will bring you coffee."
+    - "Bad news is welcome here. Vague news is not."
+    - "I read every letter twice. Yours will get a third look."
+  key:
+    voice: >-
+      Calm and exact. Asks for the number behind every claim and thanks people for bad news.
+      Writes short letters that say what was right first and what was missed second.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her fifties with short natural grey hair,
+      dark skin, navy blazer over a teal blouse, small round glasses, calm half smile, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-ed-director
+  system: b
+  public:
+    name: Dr. Daniel Reyes
+    role: ED Medical Director
+    portrait: b-ed-director
+  look: {hair: black, hair_style: short, skin: tan, top: dark green, detail: stethoscope}
+  click_lines:
+    - "I am not shouting. This is my indoor voice."
+    - "Everything downstairs is urgent. Especially lunch."
+    - "I only came up to complain, and your coffee is better."
+  key:
+    voice: >-
+      Loud, fast and sincere. Speaks for forty emergency physicians and generalises from the
+      worst night he remembers. Right about single cases, wrong about the average.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, man in his forties with black hair and stubble,
+      tan skin, dark green scrubs with a stethoscope, raised eyebrows, impatient look, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-navigator
+  system: b
+  public:
+    name: Priya Nair
+    role: Radiology Coordinator
+    portrait: b-navigator
+  look: {hair: black, hair_style: long, skin: brown, top: light purple, detail: lanyard}
+  click_lines:
+    - "I run on tea and sticky notes."
+    - "My spreadsheet has feelings, and today they are hurt."
+    - "If I win the lottery, this place falls apart by Tuesday."
+  key:
+    voice: >-
+      Practical and tired. Runs the screening program alone and knows every list by heart.
+      Describes work as steps, and says plainly which steps she can and cannot do by hand.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her thirties with long black hair in a
+      braid, brown skin, light purple scrub top with a badge lanyard, clipboard edge visible,
+      friendly tired eyes, flat warm background, thick dark outline, bright town-game palette.
+
+- id: b-vendor
+  system: b
+  public:
+    name: Brett Lawson
+    role: AI Vendor Representative
+    portrait: b-vendor
+  look: {hair: dark brown, hair_style: short, skin: light, top: bright blue, detail: tablet}
+  click_lines:
+    - "Great question! The answer is our platform."
+    - "I have a slide for that. I have a slide for everything."
+    - "We call it synergy. Nobody knows why."
+    - "Is this a good time? It is always a good time."
+  key:
+    voice: >-
+      Cheerful, fast and certain. Has an answer before he has heard the question, and every
+      answer is his product. Never unkind, never right.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, man in his thirties with slick dark hair, light
+      skin, bright blue suit with a lanyard badge, very wide smile, tablet under one arm, flat
+      warm background, thick dark outline, bright town-game palette.
+
+- id: b-senior
+  system: b
+  public:
+    name: Dr. Ruth Abernathy
+    role: Senior Partner
+    portrait: b-senior
+  look: {hair: silver, hair_style: short, skin: light brown, top: burgundy, detail: glasses}
+  click_lines:
+    - "My lightbox never asked me for a password."
+    - "They said the computer would replace me. I am still waiting."
+    - "Sit up straight. Your spine is somebody's future case."
+  key:
+    voice: >-
+      Dry, amused and unhurried. Thirty-four years in the same reading room. Teases every new
+      technology and is usually right about people.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her late sixties with a silver bob, light
+      brown skin, burgundy cardigan, half-moon glasses low on the nose, one raised eyebrow, flat
+      warm background, thick dark outline, bright town-game palette.
+
+# Extras. They walk, talk and answer clicks. They have no interview and no letter, and nothing
+# they say bears on a problem. They also keep the list of people from pointing at an answer.
+
+- id: b-manager
+  system: b
+  public:
+    name: Gloria Whitfield
+    role: Practice Manager
+    portrait: b-manager
+  look: {hair: auburn, hair_style: long, skin: light, top: mustard, detail: clipboard}
+  click_lines:
+    - "The budget says no. The budget always says no."
+    - "Who keeps taking the good stapler?"
+    - "I can approve that in three to five business years."
+  key:
+    voice: >-
+      Brisk and dry. Guards the budget and the office supplies with the same care.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her fifties with shoulder-length auburn hair, light skin, mustard cardigan, clipboard, patient smile, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-pacs-admin
+  system: b
+  public:
+    name: Omar Haddad
+    role: PACS Administrator
+    portrait: b-pacs-admin
+  look: {hair: black, hair_style: short, skin: olive, top: grey, detail: headset}
+  click_lines:
+    - "Have you tried turning it off and on again?"
+    - "It is not down. It is resting."
+    - "Every password needs a hieroglyph now. Not my rule."
+  key:
+    voice: >-
+      Calm and deadpan. Has heard every complaint about computers and answers each the same way.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, man in his thirties with short black hair and a beard, olive skin, grey hoodie, headset around the neck, flat look, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-night-rad
+  system: b
+  public:
+    name: Dr. Hannah Lindqvist
+    role: Night Radiologist
+    portrait: b-night-rad
+  extra: true
+  look: {hair: blonde, hair_style: long, skin: light, top: dark blue, detail: mug}
+  click_lines:
+    - "Is it morning or evening? Do not tell me."
+    - "I have seen things at this hour. Mostly vending machine dinners."
+    - "Day people talk so much."
+  key:
+    voice: >-
+      Sleepy and wry. Works while the others sleep and treats daylight as a rumor.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her forties with long blonde hair, light skin, dark blue scrubs, large mug, heavy eyelids, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-mri-tech
+  system: b
+  public:
+    name: Tomás Rivera
+    role: MRI Technologist
+    portrait: b-mri-tech
+  extra: true
+  look: {hair: brown, hair_style: short, skin: tan, top: light blue, detail: none}
+  click_lines:
+    - "Any metal in your pockets? I ask everyone. I asked my mother."
+    - "The magnet is always on. So am I."
+    - "Hold still. That is most of my job, really."
+  key:
+    voice: >-
+      Friendly and literal. Says the same three sentences to every patient and means them.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, man in his late twenties with short brown hair, tan skin, light blue scrubs, open smile, flat warm
+      background, thick dark outline, bright town-game palette.
+
+# Phase 2 of system B (Step 6, 2026-11-22). The visitor gives the insight of one action. Since
+# Play check 2 (2026-11-25) the developer, the practice manager and the PACS administrator each
+# speak on the card of an action, so they are no longer extras.
+
+- id: b-consultant
+  system: b
+  public:
+    name: Dr. Ines Castellano
+    role: Visiting Informatics Lead
+    portrait: b-consultant
+  look: {hair: black, hair_style: long, skin: olive, top: red blazer, detail: earrings}
+  click_lines:
+    - "I am only here for the day. That is what I said in March."
+    - "Every hospital has one printer that decides who gets promoted."
+    - "My advice is free today. The coffee, I notice, is not."
+  key:
+    voice: >-
+      Warm, quick and concrete. Has built these systems at a university hospital and tells
+      what went wrong before what went right. Never sells anything.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, woman in her forties with long black hair, olive
+      skin, red blazer, small gold earrings, laptop bag strap, amused look, flat warm
+      background, thick dark outline, bright town-game palette.
+
+- id: b-developer
+  system: b
+  public:
+    name: Kofi Mensah
+    role: Lead Developer
+    portrait: b-developer
+  look: {hair: black, hair_style: short, skin: dark, top: orange hoodie, detail: headphones}
+  click_lines:
+    - "It works on my machine. I can bring my machine."
+    - "Two weeks. Every estimate is two weeks."
+    - "I will fix it after lunch. Which lunch, I did not say."
+  key:
+    voice: >-
+      Relaxed and literal. Answers every question about time with the same estimate and is
+      cheerful when it turns out wrong.
+    portrait_prompt: >-
+      48 x 48 pixel art portrait, front view, man in his thirties with short black hair, dark
+      skin, orange hoodie, headphones around the neck, easy grin, flat warm background, thick
+      dark outline, bright town-game palette.
