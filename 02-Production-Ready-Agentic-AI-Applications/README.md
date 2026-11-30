@@ -12,11 +12,11 @@
 
 ## Play the game
 
-**The game is permanently hosted at [radagents.tech](https://radagents.tech).** You only need a laptop or a phone with a browser. There is nothing to install, no account to create and no passcode.
+**The game is permanently hosted at [radagents.vercel.app](https://radagents.vercel.app).** You only need a laptop or a phone with a browser. There is nothing to install, no account to create and no passcode.
 
 At RSNA 2026 a whole room played the game together in one live session. The game online is the same one for a single player. You start it yourself, play at your own pace, and can leave and come back, because your games are saved in the browser you play in. A full game takes about 55 minutes.
 
-If you played in the session on November 29, your report card is still there. Open [radagents.tech](https://radagents.tech) in the browser you played in, or open the link on your card and enter your rejoin code.
+If you played in the session on November 29, your report card is still there. Open [radagents.vercel.app/result/8W6CSP](https://radagents.vercel.app/result/8W6CSP) and enter the rejoin code that is printed on your card. The address of the session, radagents.tech, forwards to the new one.
 
 ## Faculty
 
@@ -52,7 +52,7 @@ By the end of this session, participants will be able to:
 
 | Material | Link |
 | --- | --- |
-| Game | [radagents.tech](https://radagents.tech), permanently hosted, for one player |
+| Game | [radagents.vercel.app](https://radagents.vercel.app), permanently hosted, for one player |
 | Source code and content | The [`game/`](./game/) folder holds the code of the single-player game and its whole content: the practice, its problems, the systems, the year and the slides. The answers are in there too, so play first |
 | Slides | The slides are part of the game and appear on screen between its phases |
 
