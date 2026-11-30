@@ -1,7 +1,38 @@
-import { GameConnection, playerApi } from '@lab02/protocol'
+import { GameConnection, playerApi, type GameConnectionOptions } from '@lab02/protocol'
 
 export const BUILD = __BUILD__
-export const api = playerApi('')
+export let api = playerApi('')
+
+/**
+ * The standalone game (engineering spec, section 17) has no server: what the client asks goes
+ * to a server inside the browser, through the two seams of the protocol package. The pages do
+ * not know the difference. `standalone()` tells them only what to leave out: everything that
+ * belongs to a session with a facilitator.
+ */
+export type LocalServer = {
+  fetch: typeof fetch
+  WebSocket: NonNullable<GameConnectionOptions['WebSocketImpl']>
+  /** Whether the browser keeps the games after the tab is closed. */
+  durable: boolean
+  /** Whether the site keeps results of sessions that once ran with a facilitator. */
+  sessions: boolean
+}
+let local: LocalServer | null = null
+export function installLocalServer(server: LocalServer): void {
+  local = server
+  api = playerApi('', server.fetch)
+}
+export function standalone(): boolean {
+  return local !== null
+}
+/** True where a result of a session with a facilitator can be looked up by its two codes: with a server, and on a standalone site that keeps such results. */
+export function sessionResults(): boolean {
+  return local?.sessions ?? true
+}
+/** False in a browser that forgets everything when its window closes. */
+export function gamesAreKept(): boolean {
+  return local?.durable ?? true
+}
 
 export function socketUrl(): string {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -11,6 +42,7 @@ export function socketUrl(): string {
 export function connect(token: string, opts: { session?: string; host?: boolean; name?: string; console?: string } = {}): GameConnection {
   return new GameConnection({
     url: socketUrl(), token, build: BUILD, session: opts.session, name: opts.name, console: opts.console, commandFrame: opts.host ? 'hostcmd' : 'cmd',
+    ...(local ? { WebSocketImpl: local.WebSocket } : {}),
   })
 }
 

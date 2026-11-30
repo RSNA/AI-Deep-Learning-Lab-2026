@@ -1,0 +1,550 @@
+# Lab 02 game: global rules and scoring.
+# Public since 2026-11-30. A game with a facilitator never sends it whole to a browser. Field definitions are in SCHEMA.md.
+# Pouria approved the formula shapes at checkpoint CP1 on 2026-11-16. Every number marked
+# "tunable" is checked again when its phase is built and played (the phase steps in PLAN.md),
+# in the balance step and at rehearsal. A change to a formula shape needs Pouria's approval.
+
+version: 1
+status: cp1-approved
+updated: 2026-11-26
+
+game:
+  title: null                       # open decision 4, chosen with the first system content
+  phase_order: [planning, development, maintaining]
+  health_systems: [b]               # one system since 2026-11-26 (Play check 3): B, the private practice. A is in archive/two-systems-2026-11-26/
+  design_capacity_players: 100
+  load_test_players: 150
+
+# ---------------------------------------------------------------------------------------------
+# Joining
+# ---------------------------------------------------------------------------------------------
+join:
+  assignment: balanced              # a new player goes to the health system with fewer players. With two
+                                    # systems that is A, B, A, B in order of arrival, and it stays even
+                                    # when the host removes someone
+  tie_order: [b]                    # used when the systems have the same headcount
+  choose_system_in_modes: [test, rehearsal]   # in these session modes the join page lets the player pick
+                                    # the health system (Pouria, 2026-11-18). In event mode the game assigns
+  practice_name:
+    min_chars: 3
+    max_chars: 24
+    unique_per_session: true        # a name that exists is refused, and the join page offers the rejoin field
+    filter_profanity: true
+    host_can_rename: true
+    host_can_remove: true
+  reconnect: token                  # the same browser returns to the same practice with its state
+  late_join:
+    open_until: {phase: maintaining}   # the last phase a newcomer may enter. Joining closes when it starts
+    missed_phase_points: 0          # a phase that ended before the player joined scores 0
+    mid_phase: wait_for_next_phase  # nobody enters a phase in play: they wait with the leaderboard and the slides (2026-11-27)
+
+# ---------------------------------------------------------------------------------------------
+# Clock
+# ---------------------------------------------------------------------------------------------
+clock:
+  unit: game_seconds                # every wait in the game is defined in game seconds
+  time_scale_default: 1             # tests run faster, the event runs at 1
+  host_controls: [start, pause, resume, extend_30, extend_60, end_now, next]
+  pause_freezes: all                # phase timers, investigations, actions, validations, simulated months
+  warnings_seconds_left: [120, 30]
+  auto_submit_at_zero: true         # whatever is on screen is submitted, nobody loses work
+  disconnect: clock_keeps_running   # state is kept, the player rejoins where they left
+
+run_of_show:                        # minutes from the start of the session
+  # Pouria, 2026-11-28: Phase 2 plays fifteen minutes, and nothing between two phases is a
+  # break. The slides between them lead into the next phase, and the facilitator's Next walks
+  # through them. The hour stays an hour: joining and the opening slides give up a minute
+  # each, and the slides after Phase 3 and the closing have a minute each.
+  - {start: 0,  end: 4,  segment: join,            driver: big_screen}
+  - {start: 4,  end: 8,  segment: intro_slides,    driver: presenter}
+  - {start: 8,  end: 20, segment: planning,        driver: game}
+  - {start: 20, end: 22, segment: help_slides_1,   driver: presenter}
+  - {start: 22, end: 38, segment: development,     driver: game}          # 15 of play and 1 of reveal (2026-11-28)
+  - {start: 38, end: 40, segment: help_slides_2,   driver: presenter}
+  - {start: 40, end: 57, segment: maintaining,     driver: game}          # 15 of play and 2 of reveal (2026-11-27)
+  - {start: 57, end: 58, segment: help_slides_3,   driver: presenter}
+  - {start: 58, end: 59, segment: reflection,      driver: presenter}
+  - {start: 59, end: 60, segment: winners,         driver: big_screen}
+
+# ---------------------------------------------------------------------------------------------
+# Story time. What the play time of each phase stands for in the story. It has no effect on any
+# score. The spans need not match each other, but each must look realistic for the work it shows.
+# ---------------------------------------------------------------------------------------------
+story_time:
+  planning:
+    span: 3 months                  # one quarter of looking at the practice
+    investigation_stands_for: {1: a few days, 2: about two weeks, 3: about a month}   # by bandwidth level
+  development:
+    span: 6 months                  # a validation stands for a test on the patients that two
+                                    # reviewers worked by hand. Each action says what its wait
+                                    # stands for (story_time in build.yaml)
+  maintaining:
+    span: 12 months                 # the year 2027, in six periods of two months (Pouria, 2026-11-28: three minutes between reports)
+    tick_stands_for: two months
+  rule: >-
+    Every wait, price and event must be believable for the span it stands for. Check this when the
+    content of a phase is written and again when the phase is played.
+  no_idle_rule: >-
+    Nobody just waits (Pouria, 2026-11-17). In every phase a player always has something to read
+    or to decide. No wait blocks the screen, waits are short, and a quiet stretch is a defect to
+    fix in the content or the timing. Check this when a phase is written and when it is played.
+
+# ---------------------------------------------------------------------------------------------
+# The automation ladder (used in all phases)
+# ---------------------------------------------------------------------------------------------
+ladder:
+  - rung: 1
+    id: no_software
+    label: No software needed
+    fits_when: A process, staffing or policy change solves it. Software would automate a broken step.
+    example: Two techs cover a shift that needs three.
+    source: [RG-T1, RG-T2, KH-OVERCOMP]
+  - rung: 2
+    id: rule
+    label: Simple software or a rule
+    fits_when: The logic can be written down completely. No perception and no judgment.
+    example: Route a study to a worklist by modality and body part.
+    source: [RG-T1, RG-TAB2]
+  - rung: 3
+    id: narrow_model
+    label: Narrow ML model
+    fits_when: One well-defined perception or classification task.
+    example: Detect a pulmonary nodule on chest CT.
+    source: [RG-T1, RG-TAB2]
+  - rung: 4
+    id: llm
+    label: LLM or VLM alone, with or without retrieval
+    fits_when: >-
+      A language task done in one call or a few. The developer fixes the steps, and they are the
+      same for every case. The model does not choose tools.
+    example: Rewrite a report in plain language, or answer a protocol question from the local guideline.
+    source: [RG-T1, RG-TAB2, KH-LLM2AGENT]
+  - rung: 5
+    id: agentic
+    label: Agentic system, one agent or several
+    fits_when: >-
+      A multistep goal whose path cannot be fixed in advance. An agent is a model that works in a
+      loop and chooses among tools until the goal is met. The system may hold one agent or
+      several that hand off to each other.
+    example: Find the nodule, check priors and the chart, pick the right guideline, draft the follow-up.
+    # Phase 1 asks only whether a problem belongs on this rung. One agent or several, which tools
+    # and which handoffs are Phase 2 design decisions. Because an agent chooses its own path, two
+    # runs of the same case can differ, and that is what the reliability cases test.
+    source: [RG-T1, RG-TAB1, RG-TAB2, KH-LLM2AGENT]
+
+# ---------------------------------------------------------------------------------------------
+# Scoring that applies to every phase
+# ---------------------------------------------------------------------------------------------
+scoring:
+  phase_max_points: 1000
+  total_max_points: 3000
+  carry_over: score_only            # between Phases 1 and 2 the state resets and only points
+                                    # carry. From Phase 2 into Phase 3 the player keeps the
+                                    # map, the money that is left and what was unlocked
+                                    # (phases.development.carries_over, Pouria 2026-11-22)
+  rounding: half_up_once_per_phase  # raw scores keep decimals, points are integers
+
+  # Each phase first produces a RAW score from 0 to 1000 with the formulas below.
+  # Raw is then mapped to POINTS through three anchors that are measured per health system and
+  # per phase (systems/<id>/system.yaml, block "calibration"):
+  #   zero     raw score of a practice that does nothing            -> 0 points
+  #   floor    mean raw score of random play                        -> floor_points
+  #   ceiling  best raw score any play can reach                    -> max_points
+  # The map is a straight line between neighbouring anchors, capped at max_points.
+  # This is what makes the four health systems equally hard.
+  normalization:
+    method: three_anchor
+    floor_points: 270               # tunable, random play lands at 27 percent
+    max_points: 1000
+    anchors_measured_by: simulator  # the balance step. Until then the anchors are provisional estimates
+    source: [RG-T3]
+
+  # The four metric categories of the 10 tips article, each a score from 0 to 100, higher is better.
+  # Used for the monthly health of the system in Phase 3. Until 2026-11-22 it also scored a
+  # design in Phase 2, which is now scored on the accuracy of the submitted map alone.
+  #   score = w_validity*V + w_reliability*R + (V/100) * (w_cost*C + w_complexity*X)
+  # Half of the score is whether the system works (validity, reliability). The other half is what it
+  # takes (cost, complexity), and that half is scaled by validity. A cheap, simple system that is
+  # wrong earns nothing for being cheap and simple.
+  four_metric_score:
+    weights: {validity: 0.30, reliability: 0.20, cost: 0.25, complexity: 0.25}
+    cost_and_complexity_scaled_by: validity
+    source: [RG-T7, RG-T8, RG-T9, RG-T10, RG-TAB3]
+
+  score_bands:                      # used by letters and the report card, on phase points
+    # `label` is the only name of a band that a player may see (round 8)
+    - {id: rough,       min: 0,   max: 399,  label: A rough start}
+    - {id: steady,      min: 400, max: 649,  label: Steady}
+    - {id: strong,      min: 650, max: 849,  label: Strong}
+    - {id: outstanding, min: 850, max: 1000, label: Outstanding}
+
+# ---------------------------------------------------------------------------------------------
+# Phases
+# ---------------------------------------------------------------------------------------------
+phases:
+
+  planning:
+    label: Planning
+    slot_seconds: 720
+    play_seconds: 630               # tunable
+    reveal_seconds: 90
+    teaches: [RG-T1, RG-T2, RG-T3]
+
+    candidates: 7                   # problems shown. The player sorts every one into a class. It was 10
+                                    # until 2026-11-21 (Pouria, round 10: too many for ten minutes)
+
+    # The four classes (Pouria, 2026-11-18). A player classifies and does not rank, because the
+    # middle of a ranking cannot be told apart. The classes are the automation ladder folded to
+    # what a director decides first: is it real, does it need AI at all, is one model enough.
+    # The player is told the split (Pouria, 2026-11-18, second note; two of each since
+    # 2026-11-21): two problems are not real, two need no AI, two need one model and one needs
+    # an agentic system. `capacity` is how many problems a class may hold and equals
+    # `class_mix`. Since round 8 the board has no spots and no drag and drop. Each class is a
+    # section of one column, and a button on the problem card moves the card into it.
+    classes:
+      - id: not_real
+        label: Not a real problem here
+        short: Not a problem
+        fits_when: >-
+          The data does not support the complaint, the practice has already solved it, or it is
+          too rare or too small here to act on.
+        rungs: []
+        capacity: 2
+      - id: no_ai
+        label: Real, and no AI is needed
+        short: No AI
+        fits_when: >-
+          A change in staffing, process or policy solves it, or simple software whose rule can be
+          written down completely.
+        rungs: [1, 2]
+        capacity: 2
+      - id: single_model
+        label: Real, and one AI model is enough
+        short: One model
+        fits_when: >-
+          One well-defined task. A narrow model that reads an image, or a language model that does
+          the same fixed step for every case.
+        rungs: [3, 4]
+        capacity: 2
+      - id: agentic
+        label: Real, and it needs an agentic system
+        short: Agentic
+        fits_when: >-
+          A multistep goal whose path cannot be fixed in advance, so the system has to choose its
+          next step from what it finds.
+        rungs: [5]
+        capacity: 1                 # one agent project is funded, so this class holds one problem
+    class_order: [not_real, no_ai, single_model, agentic]   # the spectrum, left to right
+    class_mix: {not_real: 2, no_ai: 2, single_model: 2, agentic: 1}   # every system follows this
+    flagship_class: agentic         # the true flagship in this class earns the flagship bonus
+    show_class_mix: true            # the player is told the split, and each class shows "1 of 2"
+    traps_required: [overbuilt, underbuilt]
+
+    investigations:
+      per_system: 10                # 8 that carry evidence and 2 that are there for the story (2026-11-21,
+                                    # cut with the problems from 10 to 7. It was 12 with 3, and 15 with 5 before)
+      story: 2
+      # Bandwidth and time replace credits (Pouria, 2026-11-17). An investigation holds part of
+      # the player's bandwidth for as long as it runs. The blocks come back when it finishes and
+      # its tile lands. Anything may run in parallel while blocks are free. Nothing is spent.
+      # Waits are short (Pouria, 2026-11-17, "don't be mean on timing"): a player at half pace
+      # has every insight in hand at about 3:00 and keeps 7 minutes to read and weigh them
+      # against each other. The difficulty of the phase is in reading the insights together,
+      # not in getting them.
+      bandwidth: 3                  # blocks a player can commit at once. Tunable
+      levels:                       # tunable, settled when Phase 1 is played (Step 5)
+        - {bandwidth: 1, seconds: 10}     # a conversation
+        - {bandwidth: 2, seconds: 15}     # a data pull, a small audit
+        - {bandwidth: 3, seconds: 20}     # shadowing shifts, a large audit
+      method_levels:                # light talk, heavy field and data work
+        interview: [1]
+        data_pull: [2]
+        audit: [2, 3]
+        observation: [3]
+      total_work: {min: 240, max: 300}     # the 10 investigations: sum of bandwidth x seconds.
+                                    # System A is 260 and system B is 280 (2026-11-21, was 280 to 380)
+      reachable_work: 540           # tunable. What an unhurried player completes in the first
+                                    # 6 minutes: 3 blocks x 360 s, half of them in use. It covers
+                                    # all 10 investigations, so nobody is kept from an insight
+      parallel: true                # any number may run while bandwidth allows
+      cancel: none                  # an investigation that started runs to its end
+      board_stays_usable_while_running: true
+      methods: [interview, data_pull, audit, observation]
+      # An interview plays in the reading room: the character walks to the meeting table where
+      # the player's character sits and answers in speech bubbles, a line every 2 to 3 seconds.
+      # Two interviews at once put two people at the table.
+      method_mix: {interview: {min: 4, max: 6}, other_each_min: 1}
+
+    # Evidence rule (Pouria, 2026-11-18, replaces the CP1 rule that no problem is settled by one
+    # tile). In a ten-minute phase played in a rush, one card must be enough to see whether a
+    # problem is real: the card carries the number and what to hold it against. The class of a
+    # real problem comes from that card or from one more. A tile still reports what was seen or
+    # said and never names a class.
+    evidence:
+      one_card_for_real: true       # every problem has one measured insight that shows real or not real
+      class_cards_max: 2            # the class of a real problem takes one card or two
+      two_card_classes_max: 2       # at most this many real problems need a second card for their class
+      flagship_cards_min: 2         # the flagship is never classified from one card
+      tile_bears_on_problems: {min: 1}
+      questions_per_problem: [burden, kind_of_work]   # how much it costs the practice, and which class fits
+      burden_kinds: [money, radiologist_time, patient_harm, complaints]
+
+    submission:
+      draft_autosave: true
+      early_lock: allowed           # "Send report" ends the phase for that player, no bonus
+      unsorted_allowed: true        # a problem left unsorted scores 0
+      letter_empty_below: 4         # fewer problems sorted than this, and the reveal letter uses
+                                    # its `empty` variant in place of the line by band
+      auto_submit: true
+
+    live_leaderboard:
+      metric: progress              # insights in hand plus problems sorted. Every player can reach the
+                                    # top, so it shows who is how far and never who is right
+      label: Progress
+      correctness_hidden: true
+
+    scoring:                        # RAW score, max 1000 = 665 + 285 + 50
+      classify:                     # every problem the player sorted
+        exact: 95                   # in its true class. 7 problems x 95 (100 until 2026-11-23, 10 x 75 before)
+        adjacent: 35                # a real problem one class off, among the three real classes
+        other: 0                    # real called not real, a decoy called real, two classes off, unsorted
+        max: 665
+        source: [RG-T1, RG-TAB2, RG-T3]
+      flagship:                     # the true flagship is the problem in the agentic class
+        bonus: 285                  # was 300. With the class it makes the flagship worth 380 of 1000
+        max: 285
+        source: [RG-T1]
+      # Economy (Pouria after the demo of 2026-11-22: the same sorting with fewer
+      # investigations is better). It pays for the investigations a player did not start, in
+      # proportion to how well the board is sorted:
+      #   economy = round(max x (classify + flagship) / 950 x (10 - started) / 10)
+      # So a board sorted badly earns little for having looked at nothing, and guessing does
+      # not pay. `max` stays below `exact - adjacent` (50 < 60), so one more problem in its
+      # true class is always worth more than every investigation saved: investigating is
+      # never a mistake. An investigation counts once it is started.
+      economy:
+        max: 50
+        counts: started             # an investigation that still runs when the board is sent counts
+        source: [RG-T2, RG-T3]
+
+  development:
+    label: Development
+    slot_seconds: 960
+    play_seconds: 900               # fifteen minutes (Pouria, 2026-11-28). It was 630
+    reveal_seconds: 60
+    teaches: [RG-T1, RG-T4, RG-T5, RG-T7, RG-T9, RG-T10, KH-HUMAN]
+
+    # Rewritten 2026-11-22 (Pouria, planning session of Step 6). The slot board is gone. The
+    # player builds a map on a grid, from the sources to one result, and validates it. The
+    # rules are in SCHEMA.md sections 5.4 and 8 and in review/PHASE2_CANVAS_CONTRACT.md. The
+    # grid, the budget, the pools of people and the number of validations are in each system's
+    # build.yaml, because they belong to the puzzle of that system.
+    board: canvas
+    action_groups:                  # the four headings of the action list, in this order
+      - {id: learn, label: Learn}
+      - {id: build, label: Build}
+      - {id: buy, label: Buy}
+      - {id: negotiate, label: Negotiate}
+    money_unit: k$                  # written after every sum of money: thousands of dollars
+    show_running: true              # one line under the grid says what the draft would take to
+                                    # run (money a month, minutes of each pool). It is never
+                                    # scored in this phase. Open question 1 of Step 6, for the
+                                    # play check
+    # Every system's build.yaml lists at least one overbuilt and one underbuilt trap.
+
+    submission:
+      default: best_validation      # by accuracy, the earliest wins a tie
+      player_may_choose: any_own_validation
+      none_at_the_end: validate_the_draft_if_ready   # a player with no validation and a draft
+                                    # that is not ready scores 0 and has no map
+
+    live_leaderboard:
+      metric: best_validation_accuracy
+      label: Best accuracy
+
+    scoring:                        # RAW score, max 1000
+      raw: 1000 * accuracy of the submitted map
+      source: [RG-T7, RG-T3]
+
+    carries_over: [map, money, unlocked]   # into Phase 3 (Pouria, 2026-11-22). The submitted
+                                    # map, the money that is left and everything unlocked. At
+                                    # the start of Phase 3 a player may take the reference map
+                                    # of the health system in place of their own
+
+  maintaining:
+    label: Maintaining
+    slot_seconds: 1020
+    play_seconds: 900               # five rounds of round_seconds (Pouria, 2026-11-28: three minutes between reports, fifteen minutes in all)
+    reveal_seconds: 120             # the annual review: the year, its events and the reference maps beside it
+    teaches: [RG-T6, RG-T7, RG-T8, RG-T9, RG-T10, RG-SAFETY, KH-PITFALLS, KH-ROAD4, KH-TECH]
+
+    # Rewritten 2026-11-26 (Pouria's message of that night, review/phase3_notes.md). Phase 3 is
+    # Phase 2 played on, on the same map. The year 2027 runs in six periods of two months. The
+    # phase opens on the report of the first period, and each of five rounds of two minutes
+    # ends with the report of the next. The rules are in SCHEMA.md (addendum of 2026-11-26,
+    # Phase 3) and in review/PHASE3_CONTRACT.md. The events, the prices, the risks and the
+    # reference maps are in each system's maintain.yaml and build.yaml. Revised 2026-11-27
+    # (contract, section 9): the year has three beats and one upgrade, and the board shows only
+    # what is on it. Later that day Pouria asked for fifteen minutes of play: seven rounds, a
+    # report every two minutes as before, and the last round takes the minute that is left. The
+    # year runs on into April 2028. Time that a facilitator adds brings more rounds and reports.
+    # Pouria, 2026-11-28, after his own play: two minutes were over before the report was read.
+    # Five rounds of three minutes, six reports, January to December 2027.
+    rounds: 5
+    round_seconds: 180
+    action_groups:                  # shown after the four groups of development
+      - {id: watch, label: Watch}
+      - {id: maintain, label: Maintain}
+
+    live_leaderboard:
+      metric: year_score_so_far     # the mean value of the periods reported, less the money spent
+      label: Score of the year so far
+
+    scoring:                        # RAW score, max 1000
+      period_value: 100 * validity * reliability - what the radiologists take off
+      raw: 10 * (mean of the six period values - money spent / cost_per_point)
+      source: [RG-T7, RG-T8, RG-T9, RG-T10, RG-TAB3, KH-PITFALLS, KH-ROAD4]
+
+# ---------------------------------------------------------------------------------------------
+# Leaderboards, ties, winners
+# ---------------------------------------------------------------------------------------------
+leaderboards:
+  # The big screen shows four columns side by side. Each column has its own ranking.
+  columns: [overall, planning, development, maintaining]
+  filters: [all_practices, per_system]        # the same four columns inside one health system
+  systems_strip: false                        # the ranking of the four health systems, under the columns
+  refresh_seconds: 30                         # the live column is recomputed on this beat
+  live_column: phase_live_metric              # see live_leaderboard of each phase
+  live_column_marked: provisional             # it becomes final at the reveal of that phase
+  planning_live: progress                     # real Phase 1 points appear only when the phase closes
+  overall_during_play: sum_of_closed_phases   # the overall column moves at each reveal
+  big_screen_rows: 10
+  player_sees: [own_rank_overall, own_rank_in_system, own_rank_in_phase, top_3]
+  tie_breaks:
+    overall: [total_points, maintaining_points, development_points, planning_points, earlier_join]
+    planning: [points, earlier_submit]        # Phase 1 spends no credits, so there is nothing else to break a tie on
+    development: [points, fewer_validations, earlier_submit]
+    maintaining: [points, higher_last_period_value, earlier_join]
+  system_score: sum over phases of the mean points of the players who acted in that phase
+  winners:
+    overall_top: 3
+    per_system_top: 1
+    top_system: 1
+  # What "Follow the game" shows on the projector while a phase is played (Pouria, round 10,
+  # 2026-11-20). It rotates in a loop: the activity of the room (who started or finished which
+  # investigation, never what was learned), the leaderboard of the running phase with the
+  # health systems side by side, and one practice at work (counts only, never a class).
+  # Tunable. Story and game announcements cut in from Phase 2 on (built with those phases).
+  projector:
+    feed_rows: 12                   # lines of activity on the screen
+    cards: 12                       # how many practices the rotation looks at, one per loop
+    # Pouria, 2026-11-27: a change every ten seconds. The leaderboard, the activity of the room,
+    # one practice at work, then a practice that just got a letter of its own (the fine of the
+    # privacy office, the developer on the nodule sizes), with the letter's title on its card.
+    # With no such practice that turn shows another practice at work.
+    programme:
+      - {show: phase_board, seconds: 10}
+      - {show: activity, seconds: 10}
+      - {show: player, seconds: 10}
+      - {show: news, seconds: 10}
+
+# ---------------------------------------------------------------------------------------------
+# Limits that keep each phase readable inside its slot (words)
+# ---------------------------------------------------------------------------------------------
+text_limits:
+  problem_title: 8
+  problem_description: 35
+  insight_title: 10
+  insight_teaser: 18
+  tile_headline: 12
+  tile_body: 45                     # was 40. A body now carries the number and what to hold it against
+  tile_note: 35
+  rationale: 120                    # what the player reads at the reveal
+  phase_brief: 130                  # was 90, then 105. 130 since the rewrite of 2026-11-28: the letter speaks in whole sentences
+  letter_always: 80
+  letter_variant: 60
+  trace: 40
+  case_text: 30
+  # The canvas of Phases 2 and 3 (2026-11-22)
+  phase_brief_development: 255      # was 200 until the rewrite of 2026-11-28 (the test is a rehearsal, real patients follow), 180 until 2026-11-27, when the letter gained two lines on what opens more options. The letter of Phase 2 says why the problem is hard and carries
+                                    # the news about the provider
+  phase_brief_opening: 45           # its first lines, which differ by the player's Phase 1 result
+  # Since Play check 2 (2026-11-25) a description is read on hover, so it may say what the
+  # thing is, what it is good for and what it cannot do. The row of the toolbox shows `task`.
+  source_description: 45
+  worker_description: 85            # was 75 until 2026-11-28: Pouria asked that a card first says plainly what the thing does
+  worker_task: 8
+  shelf_description: 40             # a model or a place to run
+  cost_line: 14
+  prompt_description: 18
+  prompt_sample: 35                 # the opening lines of such a prompt, read on demand
+  action_title: 9
+  action_teaser: 18
+  miss_line: 28                     # the two lines of a fact and the decision line of a case
+  canvas_note: 28
+  reference_summary: 80             # the announcement at the reveal
+  event_text: 55                    # Phase 3: the alarm of an event and its lesson at the reveal
+  report_line: 38                   # Phase 3: the symptom and the cause in a report
+  news_text: 90                     # Phase 3: a letter or a memo of the year. 90 since the letter of round 4 carries the
+                                    # price, the grant and the upgrade (86 words, shown in full on its card)
+  phase_brief_maintaining: 225      # the letter that opens Phase 3 and says how the year works (200 until the rewrite of 2026-11-28)
+  option_text: 20
+  offer_text: 40
+  dialogue_line: 16
+  banter_line: 16                   # one line of small talk in the scene
+  click_line: 14                    # what a person says when clicked
+  slide_title: 10
+  slide_bullet: 20
+  slide_card: 28                    # the text of a box on a slide, and the caption of a picture (round 11)
+
+timing_model:                       # used for the timing estimate of each phase and in the balance step
+  reading_wpm_typical: 220
+  reading_wpm_slow: 150
+  seconds_per_decision: 8
+  slack_target_seconds: 60          # a slow reader should still finish with this much to spare
+
+# ---------------------------------------------------------------------------------------------
+# Sources. Every scored item cites one or more of these ids.
+# RG = the RadioGraphics "10 tips" article (accepted, in press, not named in public files).
+# KH = Khosravi et al., Radiology: Artificial Intelligence 2026;8(2):e250651.
+# ---------------------------------------------------------------------------------------------
+sources:
+  RG-INTRO:  {paper: RG, locator: Introduction, gist: "A chatbot answers one prompt at a time. An agent is given a goal, plans steps, calls tools and revises until done."}
+  RG-T1:     {paper: RG, locator: Tip 1, gist: "Decide how much agency is required. Match each task to the simplest approach that solves it, and keep agents for multistep work whose path cannot be fixed in advance."}
+  RG-T2:     {paper: RG, locator: Tip 2, gist: "Map the agent's place in the workflow at the system, workflow and encounter levels. Set permissions, supervision and memory before design."}
+  RG-T3:     {paper: RG, locator: Tip 3, gist: "Define success and safety before deployment. Measure the baseline (performance, existing automation, cost) that the system must beat."}
+  RG-T4:     {paper: RG, locator: Tip 4, gist: "Prompt with goals, constraints and escalation rules. Use worked examples, structured output and versioned templates."}
+  RG-T5:     {paper: RG, locator: Tip 5, gist: "Understand tools and permissions. Delegate well-defined subtasks to tools, and grant least privilege."}
+  RG-T6:     {paper: RG, locator: Tip 6, gist: "Document actions and outputs. Keep the execution log, the clinical record and provenance apart, and review logs at scale."}
+  RG-T7:     {paper: RG, locator: Tip 7, gist: "Confirm validity for the intended use. Internal versus external validity, construct validity (right answer for the right reason), face validity is the weakest evidence."}
+  RG-T8:     {paper: RG, locator: Tip 8, gist: "Test reliability across conditions and over time. Repeats, paraphrases, missing inputs, silent failures, hallucination, drift, silent vendor updates."}
+  RG-T9:     {paper: RG, locator: Tip 9, gist: "Account for visible and hidden costs. Tokens and tool calls, oversight labor, infrastructure, waiting time. Mix model sizes and cap per-case spend."}
+  RG-T10:    {paper: RG, locator: Tip 10, gist: "Treat complexity as a risk. Every agent, tool and handoff must earn its place. Cognitive complexity, graceful degradation, blast radius."}
+  RG-SAFETY: {paper: RG, locator: "Safety, Security, and Regulatory Considerations", gist: "Intended use and autonomy set the regulatory role. Prompt injection. Least privilege, human approval before writes, logging, adversarial testing."}
+  RG-TAB1:   {paper: RG, locator: Table 1, gist: "Key terms: LLM, agent, multi-agent system, tool, skill, retrieval, memory, MCP, token."}
+  RG-TAB2:   {paper: RG, locator: Table 2, gist: "The automation spectrum: rule, narrow model, standalone LLM, augmented LLM, agentic system."}
+  RG-TAB3:   {paper: RG, locator: Table 3, gist: "Four metric categories: validity, reliability, cost, complexity."}
+  RG-TAB4:   {paper: RG, locator: Table 4, gist: "Cost components, visible and hidden, with radiologist time saved as the benchmark."}
+  RG-TAB5:   {paper: RG, locator: Table 5, gist: "Levels of autonomy: assistive, human-in-the-loop, human-on-the-loop, conditional autonomy, full autonomy."}
+  RG-CONCL:  {paper: RG, locator: Conclusion, gist: "An impressive first look does not deliver clinical utility. Benefit must be planned, measured against the current workflow and confirmed after deployment."}
+  KH-LLM2AGENT:    {paper: KH, locator: "From LLMs to Agents, Table 1, Figure 1", gist: "Foundational LLMs, augmented LLMs, agents and multiagent systems, with the limits of each."}
+  KH-WORKFLOWS:    {paper: KH, locator: "Agentic Workflows, Figure 2", gist: "Hierarchical, collaborative and sequential patterns. Checkpoints where agents refine, redirect or escalate to a human."}
+  KH-CAPABILITIES: {paper: KH, locator: Core Agent Capabilities, gist: "Persistent memory, knowledge retrieval and computer use."}
+  KH-LIFECYCLE:    {paper: KH, locator: "Integration into Radiology Workflow, Figure 3", gist: "Agents across preacquisition, periacquisition and postacquisition phases."}
+  KH-TECH:         {paper: KH, locator: Navigating the Technical Landscape, gist: "Function calling, MCP and agent-to-agent standards. Without interoperability, institutions face vendor lock-in."}
+  KH-OVERCOMP:     {paper: KH, locator: "Special Considerations: Overcomplication", gist: "Tasks done well by traditional algorithms may not benefit from agents. Start with well-defined, low-risk use cases."}
+  KH-COST:         {paper: KH, locator: "Special Considerations: Cost", gist: "Hidden costs include compute, storage, licensing, integration, maintenance, compliance and training. Marginal gains may not justify them."}
+  KH-CYBER:        {paper: KH, locator: "Special Considerations: Cybersecurity", gist: "Deep integration widens the attack surface. Sandboxing, role-based access, logging, standardized prompts and output validation."}
+  KH-BIAS:         {paper: KH, locator: Biases, gist: "Agents can add bias through tool choice and reasoning chains. Monitor recommendations across patient groups and keep audit trails."}
+  KH-HUMAN:        {paper: KH, locator: "Special Considerations: Human Supervision", gist: "Agents assist, humans stay accountable. Confidence scores are imperfectly calibrated. Traces support oversight."}
+  KH-PITFALLS:     {paper: KH, locator: Operational Pitfalls, gist: "Concept drift that goes undetected until harm accumulates, cascade failures, skill atrophy and automation bias, integration fragility."}
+  KH-ROAD1:        {paper: KH, locator: "Road Map Phase 1", gist: "Governance and noninterpretive automation first. One use case, audit logs, incident response, escalation thresholds."}
+  KH-ROAD2:        {paper: KH, locator: "Road Map Phase 2", gist: "Supervised clinical augmentation. Vendors may push model updates, so validate before any model change."}
+  KH-ROAD3:        {paper: KH, locator: "Road Map Phase 3", gist: "Multistep autonomous tasks under oversight. Vendor-neutral platforms and cascade failure prevention."}
+  KH-ROAD4:        {paper: KH, locator: "Road Map Phase 4", gist: "Continuous monitoring. Drift detection with thresholds, change control, staged redeployment, rollback, subgroup fairness monitoring."}
+  KH-TAB2:         {paper: KH, locator: Table 2, gist: "Four-phase implementation road map with success metrics."}
+  KH-FIG4:         {paper: KH, locator: Figure 4, gist: "Vendor-neutral reference architecture: clinical systems, interoperability standards, security and integration, orchestration, agents."}
+
+public_source_labels:               # what a player may see on the report card
+  RG: "Rouzrokh et al., RadioGraphics (in press)"   # accepted, and named in public since 2026-11-22 (Pouria)
+  KH: "Khosravi et al., Radiology: Artificial Intelligence 2026"

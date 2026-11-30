@@ -184,6 +184,24 @@ export const COPY = {
   soloLeaveLine: 'It waits for you under "Your games"',
   soloIdle: 'I am in. Ready when you are.',
   soloDone: 'That was the whole game. Your report card is below. Finish the game to keep it, and to look at each phase again with the reasons.',
+
+  // The standalone game (section 17): one player, no server, games kept in the browser
+  aloneHeading: 'The agentic AI game for radiologists',
+  alonePlaying: 'The timer is a guide. The phase stays open until you end it, and Speed lets the clock run slower or faster.',
+  alonePlayingAt: (speed: string) => `The clock of this phase runs at ${speed} now. Press 1× to go back to the normal pace.`,
+  aloneTitle: 'Start a new game',
+  aloneLine: 'The whole game takes about 55 minutes: a few slides, then three phases. You move it on yourself. A phase stays open when its timer ends, until you end it, and you can let its clock run slower or faster. You do not need an account.',
+  aloneStart: 'Start the game',
+  aloneGamesLine: 'Your games are saved in this browser, on this device. You can leave one and come back to it here.',
+  aloneNotKept: 'This browser does not keep data after you close the window (a private window, for example). You can play, and your game is gone when you close it.',
+  aloneSignedOut: 'This browser no longer has this game.',
+  aloneGone: 'This game was played on an earlier version of the game, so it cannot be continued. This browser kept your result.',
+  aloneGoneNoResult: 'This game cannot be continued.',
+  aboutTitle: 'About this game',
+  aboutLine: 'We made this game for RSNA 2026 Deep Learning Lab 02, "Building Production-Ready Agentic AI Applications". A room of radiologists played it together in Chicago on November 29, 2026, and this is the same game for one player.',
+  aboutBy: 'Pouria Rouzrokh, Melina Hosseiny, Bardia Khosravi and Amirali Khosravi',
+  aboutSource: 'The code and the content are on GitHub',
+  aboutSourceUrl: 'https://github.com/RSNA/AI-Deep-Learning-Lab-2026/tree/main/02-Production-Ready-Agentic-AI-Applications',
 }
 
 /** What the button of a single-player game says for the stage it leads to. */

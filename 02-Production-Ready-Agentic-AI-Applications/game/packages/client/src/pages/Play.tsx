@@ -4,19 +4,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { COLUMNS, PHASES, SOLO_SPEEDS, phaseOfStage, type PhaseId, type SlideView, type SystemRef, type Welcome } from '@lab02/protocol'
 import { COPY, PHASE_NUMBER, SOLO_NEXT, STAGE_TITLE } from '../copy.ts'
 import { timeIsUp, useTick } from '../lib/clock.ts'
-import { api } from '../lib/net.ts'
+import { api, standalone } from '../lib/net.ts'
 import { usePlayer, forgetPlayer } from '../lib/player.ts'
 import { store } from '../lib/storage.ts'
 import { useTheme } from '../lib/theme.ts'
 import { Room } from '../scene/Room.tsx'
-import { Avatar, BoardRows, COLUMN_TITLE, Countdown, Portrait, Sheet, SystemShape, ThemeButton, columnTag } from '../components/ui.tsx'
+import { Avatar, BoardColumns, BoardRows, COLUMN_TITLE, Countdown, Portrait, Sheet, SystemShape, ThemeButton, columnTag } from '../components/ui.tsx'
 import { NewGame, PastGameCard } from '../components/after.tsx'
 import { ReportCardPanel } from '../card/ReportCard.tsx'
 import { CARD } from '../card/copy.ts'
 import { useTour } from '../components/Tour.tsx'
 import { Sizable, useHeight } from '../components/sizable.tsx'
 import { SLIDE_H, SLIDE_W, SlideThumb } from '../components/slide.tsx'
-import { BoardColumns, TownStrip } from './Join.tsx'
+import { TownStrip } from '../components/town.tsx'
 import { BriefSheet, Planning } from '../phase1/Phase1.tsx'
 import { Development, P2_TABS_BELOW, Purse } from '../phase2/Phase2.tsx'
 import { P2 } from '../phase2/copy.ts'
@@ -134,11 +134,16 @@ function MenuSheet({ onClose, onBrief, onResult, onResult2, onResult3, onLeave, 
           {onResult3 && <button type="button" className="btn small text" onClick={onResult3}><span>{COPY.lookAgain(`Phase ${PHASE_NUMBER.maintaining}`)}</span><span className="muted">{P3.lookAgainLine3}</span></button>}
         </div>
       )}
-      <div className="eyebrow">{COPY.rejoinCode}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span className="codebox" style={{ fontSize: 36 }}>{view.me.rejoinCode}</span>
-        <span className="hint" style={{ maxWidth: 260 }}>{COPY.keepCode}</span>
-      </div>
+      {/* The standalone game is kept in this browser: there is no code that brings it back anywhere else. */}
+      {!standalone() && (
+        <>
+          <div className="eyebrow">{COPY.rejoinCode}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="codebox" style={{ fontSize: 36 }}>{view.me.rejoinCode}</span>
+            <span className="hint" style={{ maxWidth: 260 }}>{COPY.keepCode}</span>
+          </div>
+        </>
+      )}
       <div className="eyebrow">{COPY.howToPlay}</div>
       <HowToPlay compact />
       <div className="menulist">
@@ -506,12 +511,12 @@ function Gone({ session, go }: { session: string; go: (path: string) => void }) 
       <main style={{ padding: 16, width: '100%', maxWidth: 640, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div>
           <h1>{COPY.closed}</h1>
-          <p className="muted" style={{ fontSize: 16 }}>{mine ? COPY.goneLine : COPY.goneNoResult}</p>
+          <p className="muted" style={{ fontSize: 16 }}>{standalone() ? (mine?.scored ? COPY.aloneGone : COPY.aloneGoneNoResult) : mine ? COPY.goneLine : COPY.goneNoResult}</p>
         </div>
         {mine && <PastGameCard game={mine} />}
         {mine?.scored && <a className="linkbtn" style={{ alignSelf: 'flex-start' }} href={`/result/${session}`}>{CARD.goneLink}</a>}
         <NewGame after={session} onJoin={(code) => leave(`/j/${code}`)} />
-        <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => leave('/')}>{COPY.otherCode}</button>
+        <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => leave('/')}>{standalone() ? COPY.backToStart : COPY.otherCode}</button>
       </main>
     </div>
   )
@@ -682,7 +687,7 @@ function SoloBar() {
   }, [onSlide])
   if (!shown) return null
   const speed = clock?.clock.scale ?? 1
-  const say = view.stage === 'lobby' ? COPY.soloLobby : over ? COPY.soloOver : solo.timed ? (speed === 1 ? COPY.soloPlaying : COPY.soloPlayingAt(speedLabel(speed))) : onSlide ? COPY.soloSlides : COPY.soloResult
+  const say = view.stage === 'lobby' ? COPY.soloLobby : over ? COPY.soloOver : solo.timed ? (speed === 1 ? (standalone() ? COPY.alonePlaying : COPY.soloPlaying) : (standalone() ? COPY.alonePlayingAt : COPY.soloPlayingAt)(speedLabel(speed))) : onSlide ? COPY.soloSlides : COPY.soloResult
   return (
     <div className={`solobar${over ? ' over' : ''}${solo.timed ? ' timed' : ''}`} role="group" aria-label={COPY.soloWord}>
       <span className="solo-tag">{COPY.soloWord}</span>
@@ -730,7 +735,7 @@ export function PlayPage({ go }: { go: (path: string) => void }) {
   const [brief, setBrief] = useState(false)
   const [look, setLook] = useState<Look>(null)
   const [leaving, setLeaving] = useState(false)
-  const [codeSeen, setCodeSeen] = useState(() => (auth ? store.flag(`seen-code-${auth.playerId}`) : true))
+  const [codeSeen, setCodeSeen] = useState(() => (auth && !standalone() ? store.flag(`seen-code-${auth.playerId}`) : true))
   useWakeLock()
 
   useEffect(() => {
@@ -764,16 +769,16 @@ export function PlayPage({ go }: { go: (path: string) => void }) {
   const leave = (rejoin: boolean) => {
     forgetPlayer()
     stop()
-    go(`/j/${auth.session}${rejoin ? '#rejoin' : ''}`)
+    go(standalone() ? '/home' : `/j/${auth.session}${rejoin ? '#rejoin' : ''}`)
   }
 
   if (status === 'unauthorized' || status === 'removed' || status === 'superseded') {
-    const text = status === 'removed' ? COPY.removed : status === 'superseded' ? COPY.superseded : COPY.signedOut
+    const text = status === 'removed' ? COPY.removed : status === 'superseded' ? COPY.superseded : standalone() ? COPY.aloneSignedOut : COPY.signedOut
     return (
       <Sheet title={STAGE_TITLE[view?.stage ?? 'lobby']}>
         <p style={{ fontSize: 16 }}>{text}</p>
         {status === 'superseded' && <button className="btn go" onClick={() => start(auth.token)}>{COPY.useHere}</button>}
-        {status !== 'superseded' && <button className="btn go" onClick={() => leave(status === 'unauthorized')}>{status === 'removed' ? COPY.backToJoin : COPY.rejoin}</button>}
+        {status !== 'superseded' && <button className="btn go" onClick={() => leave(status === 'unauthorized')}>{standalone() ? COPY.backToStart : status === 'removed' ? COPY.backToJoin : COPY.rejoin}</button>}
       </Sheet>
     )
   }

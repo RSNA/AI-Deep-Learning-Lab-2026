@@ -1,0 +1,795 @@
+# System B (RadFreaks): Phase 3, Maintaining.
+# Format: review/PHASE3_CONTRACT.md and SCHEMA.md, addendum of 2026-11-26 (Phase 3), with the
+# addenda of 2026-11-27.
+# Written 2026-11-26 from Pouria's message of that night (review/phase3_notes.md). Revised on
+# 2026-11-27 from his messages of that morning (review/phase3_revise_notes.md, points M1 to M6):
+# the year has three beats and one upgrade, and the rest of the old events is gone. The file as
+# it was is in archive/phase3-before-revision-2026-11-27/.
+#
+# The year 2027 in periods of two months, and the first four months of 2028 (Pouria,
+# 2026-11-27: fifteen minutes of play in place of ten, the checkpoints stay two minutes apart,
+# and nothing new is announced after ShallowSeek 2.0). The map of Phase 2 went live on
+# January 1. Phase 3 opens on the report of January and February. Seven rounds follow, each
+# closed by the next report: six of two minutes and a last one of three. When a facilitator
+# adds time, every two minutes more bring one more report, named by `calendar`.
+#
+#   report 1  Jan-Feb   opens the phase, with the chair's letter and 30
+#   report 2  Mar-Apr   nothing new (Pouria: the players are still finding their feet)
+#   report 3  May-Jun   the measurement model begins to drift, a little. The developer writes
+#   report 4  Jul-Aug   the drift is worse. Jenson AI raises its prices from September, the
+#                       partners add 20, and one line says that PACS and the EHR are upgraded
+#   report 5  Sep-Oct   the price and the upgrade act. ShallowSeek 2.0 is announced
+#   report 6  Nov-Dec   the last (six reports, three minutes apart, since 2026-11-28)
+#
+# Every number here was measured with tools/maintain_balance.py (the table is in PLAN.md).
+
+periods:
+  - {id: p1, label: January and February, short: Jan–Feb}
+  - {id: p2, label: March and April, short: Mar–Apr}
+  - {id: p3, label: May and June, short: May–Jun}
+  - {id: p4, label: July and August, short: Jul–Aug}
+  - {id: p5, label: September and October, short: Sep–Oct}
+  - {id: p6, label: November and December, short: Nov–Dec}
+# Reports after the listed ones (time added by a facilitator) are named from this.
+calendar: {cycle: 6, first_year: 2027}
+
+# Money, in thousands of dollars. What was left of Phase 2 carries. The first grant is in the
+# chair's opening letter. The second comes with the price rise of Jenson AI (Pouria,
+# 2026-11-27: "we cannot pay you the exact delta", about 20).
+# Every report takes the running cost of its two months from the account (Pouria, 2026-11-27,
+# night), so the first grant is 40 (it was 30): the careful year on the reference map costs
+# 67 in bills and 13 in actions, and a player who took that map in Phase 2 ends the year with
+# about 19 left. An account below zero buys nothing until it is positive again.
+grants:
+  - {round: 1, money: 40}
+  - {round: 4, money: 20}
+
+validate: {runs: 6, seconds: 10}
+
+# A practice with no deployed map works as it did before the project: a radiologist alone on
+# the written CT order and our own PACS, with the guidelines she knows (the example first-rad-alone).
+baseline:
+  public: {label: No system. The radiologists plan from memory and our own PACS}
+  map:
+    tiles:
+      - {id: t1, kind: b-w-radiologist, col: 2, row: 3, model: null, runs_on: null, prompt: null}
+    lines:
+      - {from: b-s-report, to: t1}
+      - {from: b-s-pacs, to: t1}
+      - {from: b-s-guideline, to: t1}
+      - {from: t1, to: b-result}
+
+# value of a period = 100 x validity x reliability - what the radiologists take off
+# score of the year = mean of the values of all periods - money spent / cost_per_point
+score:
+  cost_per_point: 30              # 30,000 dollars take one point off the year
+  pool: rad
+  extra_look: 4                   # a second radiologist tile: 4 points a period (Pouria: very dissatisfied)
+  rushed: 8                       # asked for more minutes than they have: up to 8 points a period
+
+# Reliability: the share of the patients whose plan came out of the system at all. Every part
+# has a risk of failing in a period of two months, and the reliability is the product of what
+# is left. An agent is the part that fails most (it chooses its own path), a tool fails
+# rarely, a person never. A custom connection to a system fails more often than its share
+# behind a standard connector.
+reliability:
+  workers:
+    b-w-agent: 0.036
+    b-w-measure: 0.006
+    b-w-prep: 0.003
+    b-w-matcher: 0.003
+    b-w-mcp: 0.002
+    b-w-pattern: 0.002
+    b-w-search: 0.001
+    b-w-rag: 0.004
+    b-w-rule: 0.001
+    b-w-tts: 0.020
+    b-w-radiologist: 0.0
+    b-w-nurse: 0.0
+  default_worker: 0.008
+  sources:
+    b-s-report: 0.005
+    b-s-pacs: 0.006
+    b-s-images: 0.004
+    b-s-exchange: 0.010
+    b-s-chart: 0.010
+    b-s-web: 0.008
+  handoff: 0.002
+  compute:
+    b-c-api: 0.008
+    b-c-private: 0.004
+    b-c-rented: 0.008
+    b-c-server-s: 0.020
+    b-c-server-l: 0.010
+  connectors: {b-w-mcp: 0.25}
+  new_map: {risk: 0.03, spared_by: [b-a-staging]}
+  hardening:
+    - {action: b-a-harden, workers: [b-w-agent], factor: 0.5}
+    # Skills (Pouria, 2026-11-27): an agent that loads a tested skill for a task improvises
+    # less, so it fails less often. The action is in build.yaml and may be done in Phase 2.
+    - {action: b-a-skills, workers: [b-w-agent], factor: 0.6}
+  interruption: 0.025             # one interruption is about one working day of the forty in two months
+
+lenses:
+  fresh_test_set: [b-a-testset]
+  dry_run: [b-a-staging]
+  incident_log: [b-a-trace]
+
+# ---------------------------------------------------------------------------------------------
+# Models that exist from Phase 3 on. ShallowSeek 2.0 (Pouria, 2026-11-27): announced with
+# report 5 as better than 1.0 on every benchmark, at the same price. `by_worker` holds its
+# numbers on the test set, where a map on it validates about three points higher than on 1.0.
+# What it does in service is the event b-e-shallow2. It appears on the shelf with the
+# announcement, for a practice that has set up the open models.
+# ---------------------------------------------------------------------------------------------
+models:
+  - id: b-m-bramble2-l
+    appears: {round: 5, requires: [b-a-download]}
+    public:
+      label: ShallowSeek 2.0 Large
+      short: ShallowSeek 2 L
+      description: >-
+        ShallowSeek 2.0 Large is the new open-weight model from Adibaba, released this autumn.
+        Its makers report that it beats ShallowSeek Large on every benchmark they ran. It is
+        free to download and runs wherever ShallowSeek Large runs.
+      cost_line: The weights are free, and you still pay for GPUs.
+    run: 0
+    runs_on: [b-c-rented, b-c-server-l]
+    by_worker:
+      b-w-agent:
+        fetch: {easy: 0.98, easy_rx: 0.99, prior: 0.96, prior_kw: 0.97, prior_rx: 0.98, prior_vec: 0.99, reference: 0.96, reference_kw: 0.97, reference_rx: 0.98, reference_vec: 0.99, search: 0.88, search_id: 0.98, search_id_kw: 0.985, search_id_rx: 0.99, search_id_vec: 0.99, notes: 0.88, notes_kw: 0.9, notes_rx: 0.93, notes_vec: 0.98, ask: 0.8, image: 0.36, image_prep: 0.56}
+        decide: {plain: 0.98, hard: 0.92}
+        catch: 0.25
+        knows: {b-f-guideline: 0.80}
+    key:
+      note: >-
+        On the test set it judges nearly as well as Jenson Max. In service it is the trap of
+        the autumn: see the event b-e-shallow2.
+      source: [RG-T7, RG-T8, KH-PITFALLS]
+  - id: b-m-bramble2-s
+    appears: {round: 5, requires: [b-a-download]}
+    public:
+      label: ShallowSeek 2.0 Small
+      short: ShallowSeek 2 S
+      description: >-
+        ShallowSeek 2.0 Small is the smaller sibling, released the same day. Its makers report
+        that it beats ShallowSeek Small on every benchmark they ran. It is free to download and
+        runs on any GPUs, down to a single workstation.
+      cost_line: The weights are free, and you still pay for GPUs.
+    run: 0
+    runs_on: [b-c-rented, b-c-server-s, b-c-server-l]
+    by_worker:
+      b-w-agent:
+        fetch: {easy: 0.97, easy_rx: 0.99, prior: 0.95, prior_kw: 0.96, prior_rx: 0.97, prior_vec: 0.99, reference: 0.95, reference_kw: 0.96, reference_rx: 0.97, reference_vec: 0.99, search: 0.86, search_id: 0.97, search_id_kw: 0.975, search_id_rx: 0.98, search_id_vec: 0.99, notes: 0.86, notes_kw: 0.88, notes_rx: 0.91, notes_vec: 0.97, ask: 0.78, image: 0.31, image_prep: 0.51}
+        decide: {plain: 0.92, hard: 0.70}
+        catch: 0.12
+        knows: {b-f-guideline: 0.60}
+    key:
+      note: The small sibling, with the same gap between the test set and the reading room.
+      source: [RG-T7, RG-T8, KH-PITFALLS]
+
+# ---------------------------------------------------------------------------------------------
+# What Phase 3 adds to the actions. Every action of Phase 2 that was not taken stays open.
+# Money is what is paid outside the practice. Our own people cost developers and time.
+# An action with `appears` is not on the list until its moment has come (Pouria, 2026-11-27:
+# what is locked by something the player has not done or seen is hidden, not shown locked).
+# ---------------------------------------------------------------------------------------------
+actions:
+  # --- Watch: they change nothing in the system. They show what goes on.
+  - id: b-a-investigate
+    group: watch
+    repeat: true
+    public:
+      title: Investigate the input data and the preprocessing pipeline
+      teaser: A developer compares what comes in this year with what the models were built on.
+    money: 1
+    developers: 1
+    seconds: 15
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: The incoming data look as they should
+      body: It took one developer **two weeks**.
+      data:
+        speaker: b-developer
+        text: |-
+          I checked everything that comes in, from scanner models and slice thickness to what the preprocessing makes of it.
+          This year's scans look like the scans our models learned from.
+          There is nothing to fix today, so ask me again when the numbers move.
+    finds:
+      - event: b-e-drift
+        insight:
+          type: quote
+          headline: The scans changed under the measurement model
+          body: Two of our hospitals have had **new CT scanners** since the spring.
+          data:
+            speaker: b-developer
+            text: |-
+              I found it. Two of our hospitals replaced their CT scanners in the spring, and the new ones make thinner slices.
+              The measurement model never saw images like these. Its sizes are off on them, and it keeps answering because it cannot know.
+              It gets worse with every month of new scans, so I would retrain it on this year's images.
+    story_time: about two weeks
+    key:
+      note: >-
+        Pouria's example (2026-11-27, point M1). A look action: it repairs nothing. Before the
+        drift shows in a report it finds nothing (and may be done again). Once the report of
+        May and June is in, on a map with the measurement model, it names the cause, and the
+        retraining appears on the list.
+      source: [RG-T8, KH-ROAD4, KH-PITFALLS]
+
+  - id: b-a-testset
+    group: watch
+    public:
+      title: Label a fresh test set from this year's patients
+      teaser: Two reviewers work out the right plans for two hundred of this year's patients. Validations then use them.
+    money: 3
+    developers: 1
+    seconds: 20
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: Two hundred of this year's patients, checked by hand
+      body: It took an outside second reader and **three weeks** of evenings.
+      data:
+        speaker: b-senior
+        text: |-
+          We drew all of them from the last few weeks and none from last year.
+          Test your next version on these, because the four hundred from the autumn were the autumn's patients.
+          I would like to know who is in my waiting room today.
+    story_time: about three weeks
+    key:
+      note: >-
+        Internal against external validity (tip 7). After it, a validation is scored on the
+        patients of the two months in progress, with whatever has changed in the world, and
+        says so. Before it, a validation still shows the accuracy on last year's four hundred.
+      source: [RG-T7, RG-T3, KH-ROAD2]
+
+  - id: b-a-trace
+    group: watch
+    public:
+      title: Turn on tracing and read the incident log
+      teaser: Every step of every run is logged, and somebody reads the log every two months.
+    money: 2
+    developers: 1
+    seconds: 15
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: Every run now leaves a trail
+      body: It took one developer **two weeks** and a small licence.
+      data:
+        speaker: b-developer
+        text: |-
+          The log now records which part was called, how long it took, what came back and what failed.
+          Your reports will list every part that broke and how much each one cost us.
+          Until now we only knew that something had failed, and now we know what it was.
+    story_time: about two weeks
+    key:
+      note: >-
+        Tip 6: document actions and outputs, and review logs at scale. With it a report lists
+        every part with its share of the lost patients, and names the cause of a tool or a
+        connection that broke.
+      source: [RG-T6, KH-HUMAN]
+
+  - id: b-a-staging
+    group: watch
+    public:
+      title: Set up a staging environment with regression tests
+      teaser: In a copy of the system, a new version runs beside the live one before the switch.
+    money: 2                        # 3 until the bills of 2026-11-27: mostly the time of developers
+    developers: 2
+    seconds: 25
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: New versions run in staging first
+      body: It took two developers **five weeks** and a little compute.
+      data:
+        speaker: b-developer
+        text: |-
+          A new version now runs beside the live one for a week before we switch.
+          A validation tells you how often it would have stopped.
+          And a switch no longer costs us a rough first month.
+    story_time: about five weeks
+    key:
+      note: >-
+        Change control and staged redeployment (Khosravi, road map phase 4). With it a
+        validation carries the reliability the map would have, and a newly deployed map has no
+        teething troubles in its first period.
+      source: [KH-ROAD4, KH-ROAD2, RG-T8]
+
+  - id: b-a-compare
+    group: watch
+    appears: {round: 5}
+    public:
+      title: Evaluate ShallowSeek 2.0 against 1.0 on our own cases
+      teaser: Two reviewers run both versions on two hundred of our patients and compare every plan.
+    money: 2
+    developers: 1
+    seconds: 20
+    requires: []
+    unlocks: []
+    insight:
+      type: chart
+      headline: ShallowSeek 2.0 against 1.0, on two hundred of our own patients
+      body: >-
+        On last year's test patients 2.0 is **3 points** ahead. On this autumn's patients the
+        two come out *even*: 2.0 wins the plain patients and loses the hard ones, those with an
+        older scan elsewhere or a question for the referring office. Run twice on
+        the same patient, 1.0 gave the same plan 96 times in 100, and 2.0 **81**.
+      data:
+        kind: bar
+        x_label: Kind of patient, this autumn
+        y_label: Plans right, percent
+        series:
+          - name: ShallowSeek 1.0
+            points: [["Chart risk", 89], ["Old scan", 77], ["Referring office", 72], ["Routine", 97]]
+          - name: ShallowSeek 2.0
+            points: [["Chart risk", 93], ["Old scan", 72], ["Referring office", 69], ["Routine", 97]]
+        note: >-
+          Kofi: *"It wins the average and it cannot be counted on. One run in twelve stopped
+          half way. I would not put it in front of patients."*
+    story_time: about three weeks
+    key:
+      note: >-
+        Pouria's example (2026-11-27, point M6). Benchmarks are somebody else's test set. On
+        our own cases 2.0 wins the average and loses the patients for whom the system was
+        built, and it is far less consistent. Staying on 1.0 is right.
+      source: [RG-T7, RG-T3, RG-T8]
+
+  # --- Maintain: repairs and hardening. A repair mends what has already broken, and may be done again.
+  - id: b-a-retrain
+    group: maintain
+    repeat: true
+    appears: {found: [b-e-drift]}
+    public:
+      title: Retrain the measurement model on this year's scans
+      teaser: The vendor fine-tunes the model on scans from the new scanners, for a fee.
+    money: 8
+    developers: 1
+    seconds: 30
+    requires: []
+    unlocks: []
+    marks:
+      - on: [b-w-measure]
+        tag: Retrained
+        tip: The vendor retrained it on scans from this year's scanners, and that version runs now.
+    insight:
+      type: quote
+      headline: The measurement model was retrained
+      body: It took the vendor's fee, one developer and **six weeks**.
+      data:
+        speaker: b-vendor
+        text: |-
+          It is done. We fine-tuned on four hundred scans from your new scanners.
+          Your radiologists measured fifty by hand, and the model now agrees with them.
+          The new version has run at your site since this morning, and nothing else had to change.
+          Call us when you buy the next scanner. You will buy one, and nobody ever calls.
+    story_time: about six weeks
+    key:
+      note: >-
+        It repairs the drift of the measurement model. It is on the list only after an
+        investigation has found the shift, so it always starts after the report that showed
+        the drop, and it counts from the next report.
+      source: [RG-T8, KH-ROAD4, KH-PITFALLS]
+
+  - id: b-a-reconnect
+    group: maintain
+    repeat: true
+    public:
+      title: Rebuild the custom connections to PACS and the EHR
+      teaser: The developers rewrite each hand-made connection against the systems as they are now.
+    money: 0
+    developers: 2
+    seconds: 30
+    requires: []
+    unlocks: []
+    insight:
+      type: quote
+      headline: The connections were rebuilt
+      body: It took two developers **six weeks**.
+      data:
+        speaker: b-developer
+        text: |-
+          Each connection is rewritten against the version that runs today.
+          The running system has used the new ones since this morning.
+          They hold until the next upgrade, and I have stopped promising more than that.
+    story_time: about six weeks
+    key:
+      note: >-
+        It repairs the custom connections after the upgrade of September when it is started after
+        the report of September and October. A map that reads through the MCP server never needs it.
+      source: [KH-TECH, RG-T5, KH-PITFALLS]
+
+  - id: b-a-harden
+    group: maintain
+    public:
+      title: Add retries, time limits and fallbacks to AI calls
+      teaser: An agent that gets stuck is stopped and started again, and a failed call is repeated.
+    money: 0
+    developers: 2
+    seconds: 30
+    requires: []
+    unlocks: []
+    marks:
+      - on: [b-w-agent]
+        tag: Retries and fallbacks
+        short: Retries
+        tip: Every AI call of an agent has a time limit, two retries and a fallback, so it fails half as often.
+    insight:
+      type: quote
+      headline: The AI calls are hardened
+      body: It took two developers **six weeks**.
+      data:
+        speaker: b-developer
+        text: |-
+          Every model call now has a time limit, two retries and a fallback.
+          An agent that goes in circles is cut off and started again.
+          All of it went onto the running system this morning, and nobody had to rebuild anything.
+          The agents now fail half as often, although they are still the parts that fail most.
+    story_time: about six weeks
+    key:
+      note: >-
+        Graceful degradation (tip 10). It halves the risk of every agent. It does nothing
+        for tools, connections or the place where the models run.
+      source: [RG-T10, RG-T8, KH-ROAD3]
+
+# ---------------------------------------------------------------------------------------------
+# The real patients against the test set. The four hundred of the test set were drawn in the
+# autumn of 2026, seven in ten of them routine. The patients of 2027 are a little harder: more
+# of them have an older scan elsewhere that has to be measured.
+# ---------------------------------------------------------------------------------------------
+world:
+  - op: weights
+    cases: {b-k-0: 228, b-k-1: 20, b-k-2: 18, b-k-3: 26, b-k-4: 30, b-k-5: 24, b-k-6: 12, b-k-7: 14, b-k-8: 18, b-k-9: 10}
+
+# ---------------------------------------------------------------------------------------------
+# The year. Four events, the same for everyone. An event acts on a practice only when its
+# deployed map has the part the event touches.
+# ---------------------------------------------------------------------------------------------
+events:
+  - id: b-e-drift
+    from: 3
+    needs: {workers: [b-w-measure]}
+    patches:
+      # by periods since it began: May-Jun, Jul-Aug, Sep-Oct, Nov-Dec. The last one holds.
+      - {op: worker, worker: b-w-measure, fetch: {image: [0.80, 0.50, 0.20, 0.05], image_prep: [0.80, 0.50, 0.20, 0.05]}}
+    repaired_by: [b-a-retrain]
+    symptom: The sizes that the measurement model reports on older scans no longer match what the radiologists measure by hand. Nothing crashed, and no error was logged.
+    cause:
+      text: Since the spring the CT images of two hospitals are not what the measurement model was trained on (new scanners, thinner slices, another reconstruction). Its sizes are off on them, more with every month. Retraining is recommended.
+    reveal:
+      title: The measurement model drifted, silently
+      text: >-
+        Two hospitals replaced their CT scanners in the spring. The measurement model kept
+        answering with sizes that were off, and nothing logged an error. It lost a little in May
+        and more with every two months it was left alone. A look at the incoming data named the
+        cause, and retraining repaired it.
+    key:
+      teaches: >-
+        Drift that goes undetected until harm accumulates. A narrow model keeps answering on
+        data it was not trained on. The agent in front of it looks as healthy as before.
+        Somebody has to look at the inputs of every model the system leans on.
+      coach:
+        holds: Their measurement model has been off since two hospitals changed scanners in the spring, and it gets worse every two months.
+        say: Nothing crashed, and the validity keeps falling. What on your map learned from last year's data? Who has looked at what goes into it?
+      source: [RG-T8, KH-PITFALLS, KH-ROAD4]
+
+  - id: b-e-jenson
+    from: 5
+    needs: {models: [b-m-max, b-m-mini]}
+    patches:
+      - {op: model, model: b-m-max, run: 3.0}
+      - {op: model, model: b-m-mini, run: 3.0}
+    symptom: Since September every token that Jenson Max and Jenson Mini read costs three times what it did.
+    reveal:
+      title: Jenson AI tripled its prices
+      text: >-
+        When a model sits behind somebody else's API, its owner decides what it costs. From
+        September every token Max and Mini read cost three times as much, with six weeks of notice.
+        A practice that could move its agents to models it runs itself had an answer, and one
+        that could not paid the bill.
+    key:
+      teaches: >-
+        Dependence on one provider is a cost that a test does not show. The price of a
+        hosted model is not ours to set, and the way out (open models on hardware of our
+        own) takes months to build.
+      coach:
+        holds: Their agents run on Jenson models, which cost three times as much per token since September.
+        say: What does each agent read per patient, and what does that cost now? Which agent needs the large model, and which long text could a tool shorten?
+      source: [RG-T9, KH-COST]
+
+  - id: b-e-upgrade
+    from: 5
+    needs: {sources: [b-s-report, b-s-pacs, b-s-chart]}
+    risks:
+      - {sources: [b-s-report, b-s-pacs, b-s-chart], line: 0.10, behind_connector: 0.0}
+    repaired_by: [b-a-reconnect]
+    symptom: Since the upgrade in September, requests to the worklist, our PACS and the EHR fail several times a week.
+    cause:
+      lens: incident_log
+      text: The failures are on the connections our developers wrote for each system. The vendors changed their interfaces in the upgrade. A standard connector was updated by its vendor the same weekend.
+    reveal:
+      title: A vendor upgrade broke the custom connections
+      text: >-
+        Every hand-made connection to the worklist, our PACS and the EHR broke when the vendors
+        changed their interfaces in September. Behind an MCP server, one standard connector
+        absorbed the change. A connector like that earns nothing in a test and pays for itself
+        on a day like this one.
+    key:
+      teaches: >-
+        Integration fragility. A standard interface (MCP) between the systems and the agent
+        absorbs a vendor change that breaks every custom connection.
+      coach:
+        holds: Their direct lines to the worklist, our PACS and the EHR have been failing since the September upgrade.
+        say: How many connections did your developers write by hand? Where could one part take a vendor's change for all of them?
+      source: [KH-TECH, RG-T5, KH-PITFALLS, RG-T10]
+
+  - id: b-e-shallow2
+    from: 6                         # the two models come onto the shelf in round 5, so the first report they can run in is the sixth
+    needs: {models: [b-m-bramble2-l, b-m-bramble2-s]}
+    patches:
+      - {op: model, model: b-m-bramble2-l, fetch: {search: 0.93, search_id: 0.97, search_id_kw: 0.97, search_id_rx: 0.97, search_id_vec: 0.97, notes: 0.93, notes_kw: 0.95, notes_rx: 0.95, notes_vec: 0.97, ask: 0.93}, decide: {hard: 0.58}, catch: 0.5}
+      - {op: model, model: b-m-bramble2-s, fetch: {search: 0.93, search_id: 0.97, search_id_kw: 0.97, search_id_rx: 0.97, search_id_vec: 0.97, notes: 0.93, notes_kw: 0.95, notes_rx: 0.95, notes_vec: 0.97, ask: 0.93}, decide: {hard: 0.58}, catch: 0.5}
+    risks:
+      - {models: [b-m-bramble2-l, b-m-bramble2-s], tile: 0.07}
+    symptom: Since the switch to ShallowSeek 2.0 the same kind of patient gets a sound plan one day and a wrong one the next, and more runs stop half way.
+    cause:
+      lens: incident_log
+      text: The plans that failed came from the tiles on ShallowSeek 2.0. On plain patients it is better than 1.0. With older scans elsewhere or a long history it goes wrong more often, and its runs stop more often.
+    reveal:
+      title: A newer model promised more than it kept
+      text: >-
+        ShallowSeek 2.0 beat 1.0 on every benchmark its makers ran, and on our own test set too.
+        In service it won the plain patients and lost the hard ones, and the same patient got
+        two different plans on two runs. A benchmark measures somebody else's patients, and an
+        evaluation on our own cases showed it.
+    key:
+      teaches: >-
+        Validity on a benchmark is not reliability in service. A new model version is a
+        change to the system like any other: evaluate it on your own cases before it goes
+        live, and look at the spread across kinds of patient, not at the average.
+      coach:
+        holds: They moved their agents to ShallowSeek 2.0, which is less consistent in service than the version it replaced.
+        say: What told you that the new model was better? On whose patients was that measured?
+      source: [RG-T7, RG-T8, RG-T3, KH-PITFALLS]
+
+  # Patient records over the standard Jenson API, which has no agreement on patient data
+  # (Pouria, 2026-11-27, after the check of the prices: without it the agreement bought
+  # nothing in the score). The map has carried the warning since Phase 2. With the third
+  # report the privacy office fines the practice once and the chair writes. From the fourth
+  # report on, a map in service that still does it is suspended: the period counts for
+  # nothing. A map without the warning, or no system at all, ends it at once.
+  - id: b-e-privacy
+    from: 3
+    to: 3
+    needs: {flag: private_data}
+    # The inspection stops the system for a few days, so that the report names it as what
+    # changed for the worse (a fine alone is not a change that a report names).
+    risks:
+      - {all: 0.05}
+    fine: 10
+    symptom: The privacy office found patient records going to the standard Jenson API with no agreement on patient data. It stopped the system for three days and fined the practice.
+    reveal:
+      title: Patient records left without an agreement
+      text: >-
+        Patient records went to a public API with no agreement on patient data. The privacy
+        office fined the practice in May, and two months later it suspended the service of every
+        practice that had not fixed it. The warning had been on the map since its first
+        validation.
+    key:
+      teaches: >-
+        Patient data over an interface with no agreement is a risk that no validation
+        prices. An agreement, or models that run where the data stays protected, comes
+        before the first patient.
+      coach:
+        holds: Their map sends patient records over the standard Jenson API. They were fined, and the service is suspended from the next report on.
+        say: Where do your patients' records go when the agent calls its model? Under which agreement? What would stop them leaving the building?
+      source: [RG-SAFETY, KH-CYBER, RG-T9]
+
+  - id: b-e-privacy-stop
+    from: 4
+    needs: {flag: private_data}
+    risks:
+      - {all: 1.0}
+    symptom: The privacy office suspended the nodule follow-up service, because patient records still went to the standard Jenson API. Nothing counted in these two months.
+    reveal:
+      title: The service was suspended
+      text: >-
+        Two months after the fine, patient records were still going out over the standard API.
+        The privacy office suspended the whole follow-up service, and every period until the fix
+        counted for nothing. However accurate a system is, it helps nobody while it is not
+        allowed to run.
+    key:
+      teaches: >-
+        Compliance is a condition of running at all. A system that breaks the rules on
+        patient data is switched off, however accurate it is.
+      coach:
+        holds: Their service is suspended, and every report counts zero until their map stops sending patient records over the standard API.
+        say: Your system is off until the records are safe. Which is quicker for you, the proposed system, an agreement with Jenson, or models on rented GPUs?
+      source: [RG-SAFETY, KH-CYBER, RG-T9]
+
+# ---------------------------------------------------------------------------------------------
+# Letters and memos, at the start of a round. Round 1 is the start of the phase. People speak
+# as people and never name a mechanic. A letter with `if_event` goes only to a practice on
+# whose deployed map that event acts, at the first round from `round` on at which it does.
+# ---------------------------------------------------------------------------------------------
+news:
+  - id: b-n-drift
+    round: 3
+    if_event: b-e-drift
+    kind: letter
+    from: b-developer
+    title: The nodule sizes look off
+    text: >-
+      Something is off with the nodule measurements, and I cannot put my finger on it yet.
+      Nothing crashed, and the logs are clean. But twice this month a radiologist measured an
+      older scan by hand and got a different size than the model did. It was fine in the winter.
+      I would like to look at what goes into that model before anybody touches it.
+
+  - id: b-n-privacy
+    round: 3
+    if_event: b-e-privacy
+    kind: letter
+    from: b-chair
+    title: The privacy office called
+    text: >-
+      The privacy office called, and it was not a friendly call. Our system sends patient
+      records to Jenson AI over its standard API, with **no agreement** on patient data. That is
+      a breach, and it costs us **10,000 dollars**. They return in **two months**. If records
+      still go out that way, they will suspend our whole nodule follow-up service. We can sign
+      an agreement with Jenson, move the models where the data is protected, take the outside
+      group's design, or switch the system off. Please pick one before they return.
+
+  - id: b-n-privacy-stop
+    round: 4
+    if_event: b-e-privacy-stop
+    kind: letter
+    from: b-chair
+    title: Our service is suspended
+    text: >-
+      They came back, and patient records were still going out over the standard API. As of
+      today our nodule follow-up service is **suspended**. Nothing we did for these patients in
+      the last two months counts, and nothing will count until the system in service keeps their
+      records under an agreement or inside the building. Please fix it or switch it off, and I
+      will call them the same day.
+
+  - id: b-n-jenson
+    round: 4
+    kind: letter
+    from: b-chair
+    title: Jenson AI raises its prices
+    text: >-
+      Jenson AI has news. Its founder, a generous man, was asked back as CEO by his old
+      company. He would rather stay, and a little more money from today's customers keeps
+      Jenson's independent soul alive, for the future of AI. So from **September 1** every token
+      Max and Mini read costs **three times** as much. We cannot cover all of that, but the
+      partners voted **20,000 dollars** more. PACS, the worklist and the EHR also get new
+      versions in early September, and our connections to them are ours to mend.
+
+  - id: b-n-shallow2
+    round: 5
+    kind: announcement
+    from: b-developer
+    title: ShallowSeek 2.0 is out
+    text: >-
+      Adibaba released ShallowSeek 2.0 this morning, in Large and Small. Their announcement
+      says: *"In line with our continued efforts to make our models better, 2.0 beats 1.0 on
+      every benchmark we have, at the same price. We encourage all users to move today."* It
+      runs wherever 1.0 runs, and half the internet has already switched. I have not seen it on
+      a single patient of ours yet.
+
+  - id: b-n-upgrade
+    round: 5
+    if_event: b-e-upgrade
+    kind: letter
+    from: b-pacs-admin
+    title: The upgrade broke our connections
+    text: >-
+      The September upgrade went fine, if you ask the vendors. If you ask me, every connection
+      our developers wrote by hand to the worklist, our PACS and the EHR now fails several
+      times a week, because the vendors changed their interfaces. Somebody will have to rewrite those connections against the
+      new versions. A standard connector would have been updated by its vendor that same
+      weekend, in case anybody wants to hear it.
+
+# ---------------------------------------------------------------------------------------------
+# One sentence for the part of a map that failed most in a period
+# ---------------------------------------------------------------------------------------------
+incidents:
+  workers:
+    b-w-agent: An agent went in circles on a patient with many older scans and hit its time limit. The plans of that day were never written.
+    b-w-measure: The measurement model stopped answering after its licence server restarted.
+    b-w-prep: The preprocessing pipeline ran out of disk on a day with many thin-slice series.
+    b-w-matcher: Patient matching timed out against the regional registry.
+    b-w-mcp: The MCP server was down for a certificate renewal.
+    b-w-pattern: A regex ran for minutes on one very long note and held up the queue.
+    b-w-search: The keyword search rebuilt its word list during working hours.
+    b-w-rag: The vector search index fell behind a batch of new charts and had to be rebuilt.
+    b-w-rule: The rule-based planner rejected an order with a field it did not expect.
+    b-w-tts: The voice assistant lost its audio device and froze the workstation it runs on.
+  default_worker: One part of the system stopped answering and had to be restarted.
+  sources:
+    b-s-report: The connection to the worklist dropped, and new CT orders did not arrive for hours.
+    b-s-pacs: Queries to our PACS timed out during the nightly archive job.
+    b-s-images: Pulling image series out of PACS failed for the largest studies.
+    b-s-exchange: The regional image exchange could not be reached.
+    b-s-chart: The EHR logged the system out, and chart requests failed until somebody logged it in again.
+    b-s-web: The web search hit its request limit.
+  handoff: A handoff between two parts lost what it carried, and the plans stopped half way.
+  compute:
+    b-c-api: The Jenson API returned errors during an outage on their side.
+    b-c-private: The private link to Jenson AI was down for maintenance.
+    b-c-rented: The cloud provider took the rented GPUs back for some hours.
+    b-c-server-s: The GPU workstation overheated and shut down, and there is only one.
+    b-c-server-l: One node of the GPU cluster failed, and its jobs had to be moved.
+  new_map: A new version went into service, and its first weeks were rough.
+
+# ---------------------------------------------------------------------------------------------
+# The sentences of a report
+# ---------------------------------------------------------------------------------------------
+report:
+  validity:
+    - {min: 93, text: "Nearly every plan the system made was right."}
+    - {min: 85, text: "Most plans were right. The misses gather in a few kinds of patient."}
+    - {min: 72, text: "About one plan in five was wrong, and the radiologists correct many by hand."}
+    - {min: 0, text: "The system gets hardly more plans right than the radiologists did without it."}
+  reliability:
+    - {min: 93, text: "The system ran almost without a break."}
+    - {min: 84, text: "The system had a few bad days, but most patients had their plan on time."}
+    - {min: 72, text: "The system was down or stuck several times. On those days the plans came late or not at all."}
+    - {min: 0, text: "The system was down so often that the reading room stopped counting on it."}
+  gap: The patients of these two months were not the patients of the test set.
+  gap_points: 2
+  radiologists:
+    content: The radiologists check each plan once and have the time for it.
+    extra_look: The radiologists are asked to look at each patient more than once, and they have started to say so in meetings.
+    rushed: The radiologists are asked for more minutes per patient than they have. They skip plans to keep up.
+  steady: Nothing changed for the worse in these two months.
+  no_map: No system was running. The radiologists made the plans from memory and our own PACS, as they did before.
+
+# ---------------------------------------------------------------------------------------------
+# For the facilitators and the key document
+# ---------------------------------------------------------------------------------------------
+key:
+  guide:
+    b-m-bramble2-l:
+      best: Leave it on the shelf. On our own cases it loses the patients the system was built for, and its runs stop more often.
+      wrong: It is a mistake to move the agent that decides to it just because the announcement and the test set say it is better.
+    b-m-bramble2-s:
+      best: Leave it on the shelf, like its large sibling.
+      wrong: It is a mistake to move the agent that gathers to it for a few points on the test set.
+    b-a-investigate:
+      best: Start it right after the report of May and June, when the validity falls although nothing crashed. It then names the new scanners, and the retraining appears.
+      wrong: Before that report it finds nothing and has to be done again. It also repairs nothing by itself.
+    b-a-testset:
+      best: Do it early. Every later validation then shows what the map does on today's patients, with whatever has changed.
+      wrong: The mistake is to trust last year's four hundred patients all year.
+    b-a-trace:
+      best: Do it early on a map with many parts. Each report then names every part that failed and why.
+      wrong: On a map of two tiles it adds little, because the report already names the one part that fails.
+    b-a-staging:
+      best: Do it before the first change of map. A validation then shows the reliability, and a new map has no rough first period.
+      wrong: It is wasted on a player who buys it and never changes the map.
+    b-a-compare:
+      best: Do it when ShallowSeek 2.0 is announced, before any agent is moved. It shows that 2.0 wins the average and loses the hard patients.
+      wrong: The mistake is to skip it and switch. It is also wasted on a practice that uses no open model and does not plan to.
+    b-a-retrain:
+      best: Start it in the same round as the investigation that found the shift, so that it counts for the next report.
+      wrong: Waiting a round is costly, because every two months of drift cost more than the two before.
+    b-a-reconnect:
+      best: Start it after the report of September and October, on a map with direct lines to the worklist, our PACS or the EHR.
+      wrong: It does nothing on a map that reads through the MCP server, and nothing before September.
+    b-a-harden:
+      best: Do it at the start. It halves what the agents lose in every period that follows.
+      wrong: It does not mend a connection or a tool.
+  strategy: >-
+    This is the reference year. Take the map with the MCP server, or put the server in front of the
+    worklist, our PACS and the chart before September. Harden the AI calls at once, and
+    develop skills for the agents if that was not done in Phase 2. When the report of May and
+    June shows the first drop, investigate the input data and retrain in the same round.
+    Stay on the private link and pay the price rise, or have the open models on hardware of
+    our own by then. Leave ShallowSeek 2.0 on the shelf.

@@ -503,15 +503,20 @@ export function slideView(s: SessionState, pack: Pack, index: number, site: Slid
   if (!x) return null
   const sl = x.slide
   const art = packArt(pack).base
+  // A single-player game shows what the slide says to a player on their own, where it says so,
+  // and never the code that shows a room where to join.
+  const solo = kindOf(s) === 'solo'
+  const alone = solo ? sl.alone : undefined
+  const qr = !sl.qr || alone?.qr === false || (solo && sl.qr.show === 'join') ? null : sl.qr
   const stats = sl.live_stat === undefined ? [] : Array.isArray(sl.live_stat) ? sl.live_stat : [sl.live_stat]
   return {
     id: sl.id, index: x.index, count: all.length,
     section: x.section.title,
     layout: sl.layout ?? 'bullets',
-    title: sl.title,
+    title: alone?.title ?? sl.title,
     kicker: sl.kicker ?? null,
-    subtitle: sl.subtitle ?? null,
-    bullets: [...sl.bullets],
+    subtitle: alone?.subtitle ?? sl.subtitle ?? null,
+    bullets: [...(alone?.bullets ?? sl.bullets)],
     cards: (sl.cards ?? []).map((c, i) => {
       // A box of a health system that plays in this session carries its index. One that does not play keeps its tone.
       const at = c.system === undefined ? -1 : s.systems.indexOf(c.system)
@@ -519,7 +524,7 @@ export function slideView(s: SessionState, pack: Pack, index: number, site: Slid
     }),
     people: (sl.people ?? []).map((p) => ({ name: p.name, role: p.role ?? null, photo: p.photo ? `${art}${p.photo}` : null })),
     figures: (sl.figures ?? []).map((f, i) => ({ image: f.image ? `${art}${f.image}` : null, title: f.title, caption: f.caption ?? null, mark: f.mark ?? null, tone: f.tone ?? SLIDE_TONES[i % SLIDE_TONES.length]! })),
-    qr: sl.qr ? { show: sl.qr.show, url: sl.qr.show === 'link' ? sl.qr.url ?? null : null, label: sl.qr.label ?? null } : null,
+    qr: qr ? { show: qr.show, url: qr.show === 'link' ? qr.url ?? null : null, label: qr.label ?? null } : null,
     passcode: sl.solo_passcode !== undefined && site.soloPasscode ? sl.solo_passcode.replace('{passcode}', `**${site.soloPasscode}**`) : null,
     references: [...(sl.references ?? [])],
     image: sl.image ? `${art}${sl.image}` : null,

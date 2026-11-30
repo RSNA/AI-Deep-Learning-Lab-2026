@@ -796,6 +796,11 @@ type Slide = { id: string; title: Text
                qr?: { show: 'join' | 'link'; url?: string; label?: Text }           // 'join' is the address where the room joins
                solo_passcode?: Text     // a sentence with {passcode}: the server puts the passcode of a
                                         // single-player game there when it shows the slide (10.9)
+               alone?: { title?: Text; subtitle?: Text; bullets?: Text[]; qr?: false }
+                                        // what a single-player game shows in place of the same fields of
+                                        // the slide, and `qr: false` leaves its code out. A slide that speaks
+                                        // to a room can say something else to a player on their own. A code
+                                        // with `show: 'join'` is left out of a single-player game in any case
                references?: Text[]      // lines to read later
                image?: string           // every picture is a path under art/, ending in .png or .webp
                images?: string[]        // up to two more pictures beside `image`, in one row (layout 'shot')
@@ -5272,6 +5277,91 @@ report.
 | 11 | The shapes of the room statistics and the list of report card facts |
 | 5, round 11 | Slides with layouts (people, boxes, figures, a QR code, references, a chart of the room), one slide component for the projector, the players and the console; the lobby in three columns with a scene the player sizes; the host in charge by name, taking charge with the passcode, the answer key with one press, one player beside the key, a host's own look through the deck, the question before slides run ahead of the game; the classes shown from the agentic one down; a scored phase and a fresh start from the menu |
 | 15 | The remaining slides of the deck |
+| After the lab | Section 17, the standalone game: the single-player game as a static site with the engine in the browser. `alone` on a slide (5.x and 10.9). The report card counts validations without the free ones, as the board of Phase 2 does |
 
 A build session that needs to depart from this document changes the document in the same pull
 request and says why.
+
+---
+
+## 17. The standalone game
+
+After the lab the single-player game got a home of its own that needs no server: a static site
+that anyone can open, play and come back to. It is the same client and the same engine. What
+changes is where the engine runs.
+
+### 17.1 What it is
+
+- **One kind of game.** A single-player game as section 6.14 describes it, with no passcode.
+  There is no session with a facilitator, no console and no projector. An address that belongs
+  to those (`/j/<code>`, `/host`, `/screen`) leads to the start page.
+- **No server.** The engine runs in the browser, on the pack that ships with the site.
+  Principle 1 of section 2 (the server owns all state) and section 9 (keeping the keys) do not
+  hold here: a pack that is published with its game has nothing left to hide, and a player who
+  reads the answers in the page has spoiled only their own game. A pack that must stay secret
+  is played on a server and never built into a standalone site.
+- **Games stay in the browser.** A game is kept in the IndexedDB of the browser that started
+  it, forty games at most, and the oldest that ended goes first. It does not follow its player
+  to another device. In a browser that keeps nothing after the window closes (some private
+  windows) the game plays from memory and the start page says so.
+
+### 17.2 How it is built
+
+`packages/standalone` holds the site. Its entry mounts the pages of the client (`Start`, `Play`,
+`Result`) and installs a server that lives in the page, through the two seams of the protocol
+package: `playerApi` takes the server's `fetch`, and `GameConnection` takes its `WebSocket`
+(`installLocalServer` in the client's `lib/net.ts`). The pages do not know the difference. They
+ask `standalone()` only for what to leave out: the session that is open, the field for a
+session code, the rejoin code in the menu and on the first screen, and the link that brings a
+report card back on another device.
+
+- `src/local/game.ts`, `LocalGame`: one game with its state, its clock and its one player. It
+  does what a room of the server does for a session (section 7.3): it stamps a command with
+  game time, hands it to the engine, sends the views the engine marks as changed, and every
+  message passes its strict schema first. The clock stands while the player is away and runs
+  at the speed the player sets. A page that was asleep (no tick for ninety seconds) does not
+  count that time. A game is written half a second after it changed, at every stage change, and
+  when the page is hidden.
+- `src/local/server.ts`, `LocalServer`: answers `GET /api/open`, `POST /api/solo`,
+  `POST /api/results`, `POST /api/result`, `POST /api/review` and `GET /api/content/:phase` as
+  section 8 describes them, and 404 for everything that belongs to a session with a
+  facilitator. Its socket takes the hello and the commands of section 8.2. A game is played in
+  one tab at a time: a tab that opens a game tells the others over a `BroadcastChannel`, the
+  tab that had it writes it and gets `superseded`, as a second device does with a server.
+- `src/local/storage.ts`: the record of a game (its state, its clock, its report card and its
+  game to look at again). The card and the review are kept with the record so that a game
+  played on an older pack still shows its result. Such a game cannot be opened again.
+- `packages/content-schema/src/browser.ts` is the entry of that package without the loader,
+  which reads the pack from disk. The build of the site resolves `@lab02/content-schema` to it.
+
+### 17.3 The pack and the build
+
+`npm run standalone:pack` (`scripts/standalone-pack.ts`) loads and validates the pack in
+`CONTENT_DIR` as the server does, and writes `packages/standalone/generated/`: the pack as one
+JSON file named by its hash (`/pack/<hash>.json`), its art under the address the views name
+(`/pack-art/<hash>/`), and the public files of the client. `npm run standalone:build` runs it
+and then builds the site into `packages/standalone/dist`, `npm run standalone:dev` serves it
+while developing, and `npm run standalone:preview` serves the built site. Without `CONTENT_DIR`
+the script takes `content/` in this folder, then `../content/`, then the demo pack.
+
+**Results of a session that ran on a server.** With `KEPT_DB` (the database of that server) the
+script also writes the report card and the game to look at again of every practice of its closed
+sessions, one file a practice under `/kept/`, named by a hash of the session code and the rejoin
+code. Only who knows both codes can ask for the file, as with `POST /api/result` on a server.
+The site then lists such a game under "Your games" in the browser that played it, and the
+result page offers the form with the two codes. A site built without `KEPT_DB` has neither.
+Those files name the practices of real people and never go into a public repository.
+
+### 17.4 Shipping
+
+The site is plain files. `vercel.json` says how Vercel serves them (the start page for every
+address that is not a file, long caching for the files named by a hash), and
+`scripts/deploy-standalone.sh` checks, builds on the Mac and uploads the built files. Any
+static host will do when it serves `index.html` for unknown addresses.
+
+### 17.5 Tests
+
+`packages/standalone/test/local.test.ts` drives the server of the page the way a browser does:
+a whole game from the lobby to the report card, a game that comes back in a tab opened later,
+a result that outlives its pack, the clock (away, speed, a page that slept), two tabs, the cap
+of forty games, and a kept result of a session. `npm run check` runs it.

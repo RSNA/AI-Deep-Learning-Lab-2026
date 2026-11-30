@@ -1,6 +1,6 @@
 // No internal error name ever reaches a screen (engineering spec, section 10.1), and no two people
 // of a practice look alike (section 11.4).
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -27,11 +27,13 @@ describe('errors in plain words', () => {
     }
   })
 
+  // The public copy of the game has no server package: there the server is the one in the page.
+  const servers = existsSync(join(root, 'server/src/app.ts')) ? ['server/src/app.ts', 'server/src/manager.ts'] : ['standalone/src/local/server.ts']
   it('has one for every error name the server can send over HTTP', () => {
-    const src = ['server/src/app.ts', 'server/src/manager.ts'].map((f) => readFileSync(join(root, f), 'utf8')).join('\n')
-    const names = new Set([...src.matchAll(/bad\(reply, \d+, '([a-z_]+)'/g)].map((m) => m[1]!))
+    const src = servers.map((f) => readFileSync(join(root, f), 'utf8')).join('\n')
+    const names = new Set([...src.matchAll(/bad\((?:reply, )?\d+, '([a-z_]+)'/g)].map((m) => m[1]!))
     for (const m of src.matchAll(/error: '([a-z_]+)'/g)) names.add(m[1]!)
-    expect(names.size).toBeGreaterThan(8)
+    expect(names.size).toBeGreaterThan(servers.length > 1 ? 8 : 3)
     for (const n of names) expect(ERROR_TEXT[n], n).toBeDefined()
   })
 

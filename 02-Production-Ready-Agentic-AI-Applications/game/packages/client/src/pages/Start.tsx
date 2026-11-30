@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { normalizeCode, type GameSummary, type OpenSession } from '@lab02/protocol'
 import { COPY } from '../copy.ts'
 import { plainError } from '../lib/errors.ts'
-import { api } from '../lib/net.ts'
+import { api, gamesAreKept, standalone } from '../lib/net.ts'
 import { enterGame } from '../lib/player.ts'
 import { store, type KeptResult } from '../lib/storage.ts'
 import { AvatarPicker, firstAvatar } from '../components/practice.tsx'
 import { ThemeButton } from '../components/ui.tsx'
-import { TownStrip } from './Join.tsx'
+import { TownStrip } from '../components/town.tsx'
 
 /** The day and the time a game started, in the visitor's own time zone. */
 export function startedText(ms: number): string {
@@ -108,7 +108,7 @@ function SoloForm({ rule, go, needsPasscode }: { rule: { min: number; max: numbe
         </div>
       )}
       <button className="btn go big startsolo" type="submit" disabled={busy || name.trim().length < rule.min || (needsPasscode && !passcode)}
-        title={name.trim().length < rule.min ? COPY.soloNeedsName : needsPasscode && !passcode ? COPY.soloNeedsPasscode : undefined}>{busy ? COPY.soloStarting : COPY.soloStart}</button>
+        title={name.trim().length < rule.min ? COPY.soloNeedsName : needsPasscode && !passcode ? COPY.soloNeedsPasscode : undefined}>{busy ? COPY.soloStarting : standalone() ? COPY.aloneStart : COPY.soloStart}</button>
     </form>
   )
 }
@@ -118,19 +118,22 @@ export function StartPage({ go }: { go: (path: string) => void }) {
   const [code, setCode] = useState('')
   const [bad, setBad] = useState(false)
   const { games, kept } = useGames()
+  const alone = standalone()
   const load = useCallback(() => api.open().then((r) => { if (r.ok) setOpen(r.data) }), [])
   useEffect(() => {
     void load()
+    // Only a server can open a session while this page is shown.
+    if (alone) return
     const id = setInterval(() => void load(), 10_000)
     return () => clearInterval(id)
-  }, [load])
+  }, [load, alone])
   return (
     <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
       <TownStrip height={160}><div className="cornerbtn"><ThemeButton plain /></div></TownStrip>
       <main style={{ maxWidth: 640, width: '100%', margin: '0 auto', padding: '18px 16px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="eyebrow" style={{ fontSize: 13 }}>{COPY.eyebrow}</div>
-          {open?.title && <h1>{open.title}</h1>}
+          {(open?.title || alone) && <h1>{open?.title ?? COPY.aloneHeading}</h1>}
           <p className="muted" style={{ fontSize: 16 }}>{COPY.startIntro}</p>
         </div>
 
@@ -143,15 +146,16 @@ export function StartPage({ go }: { go: (path: string) => void }) {
               <button type="button" className="btn go big" onClick={() => go(`/j/${open.session!.code}`)}>{COPY.liveJoin}</button>
             </div>
           </section>
-        ) : open && <p className="muted" role="status">{COPY.noLive}</p>}
+        ) : open && !alone && <p className="muted" role="status">{COPY.noLive}</p>}
 
         {open && (
           <section className="panel">
-            <div className="panel-head sun">{COPY.soloTitle}</div>
+            <div className="panel-head sun">{alone ? COPY.aloneTitle : COPY.soloTitle}</div>
             <div className="panel-body">
               {open.solo ? (
                 <>
-                  <p style={{ fontSize: 15, lineHeight: 1.45 }}>{COPY.soloLine}</p>
+                  <p style={{ fontSize: 15, lineHeight: 1.45 }}>{alone ? COPY.aloneLine : COPY.soloLine}</p>
+                  {alone && <div className="hint" role={gamesAreKept() ? undefined : 'status'}>{gamesAreKept() ? COPY.aloneGamesLine : COPY.aloneNotKept}</div>}
                   <SoloForm rule={open.nameRule} go={go} needsPasscode={open.soloPasscode} />
                 </>
               ) : <p className="muted" role="status">{COPY.soloOff}</p>}
@@ -169,7 +173,18 @@ export function StartPage({ go }: { go: (path: string) => void }) {
           </section>
         )}
 
-        <form onSubmit={(e) => {
+        {alone && (
+          <section className="panel">
+            <div className="panel-head sky">{COPY.aboutTitle}</div>
+            <div className="panel-body">
+              <p style={{ fontSize: 15, lineHeight: 1.45 }}>{COPY.aboutLine}</p>
+              <p className="muted" style={{ fontSize: 14 }}>{COPY.aboutBy}</p>
+              <a className="linkbtn" style={{ alignSelf: 'flex-start' }} href={COPY.aboutSourceUrl} target="_blank" rel="noreferrer">{COPY.aboutSource}</a>
+            </div>
+          </section>
+        )}
+
+        {!alone && <form onSubmit={(e) => {
           e.preventDefault()
           const c = normalizeCode(code)
           if (!/^[A-Z0-9]{4,8}$/.test(c)) { setBad(true); return }
@@ -182,7 +197,7 @@ export function StartPage({ go }: { go: (path: string) => void }) {
           </div>
           <div id="code-hint" className="hint">{COPY.noSessionHint}</div>
           {bad && <div id="code-err" className="err" role="alert">{COPY.codeRule}</div>}
-        </form>
+        </form>}
       </main>
     </div>
   )

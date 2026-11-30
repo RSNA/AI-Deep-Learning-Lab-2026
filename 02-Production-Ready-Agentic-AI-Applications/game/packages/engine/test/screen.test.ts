@@ -170,6 +170,19 @@ describe('a slide as a browser gets it', () => {
     // The address where the room joins is the site itself, with no session code.
     expect(project.sessionInfo(s, pack, 'https://example.org/').joinUrl).toBe('https://example.org')
   })
+  it('says to a player on their own what the slide says for them, and never shows them where a room joins', () => {
+    const room = newSession()
+    const solo = createSession(pack, { code: 'SOLO01', label: 'Single player', mode: 'rehearsal', kind: 'solo' })
+    const first = at('welcome-1')
+    const closing = at('closing-2')
+    expect(project.slideView(room, pack, first)).toMatchObject({ qr: { show: 'join' }, bullets: [] })
+    expect(project.slideView(solo, pack, first)).toMatchObject({ qr: null, bullets: ['You play this one on your own, at your own pace.'] })
+    expect(project.slideView(room, pack, closing)).toMatchObject({ qr: { show: 'link' }, subtitle: 'What will you try on Monday?' })
+    expect(project.slideView(solo, pack, closing)).toMatchObject({ qr: null, subtitle: 'Come back and play again whenever you like.' })
+    // A slide that says nothing for a single-player game is the same in both.
+    const plain = at('welcome-2')
+    expect(project.slideView(solo, pack, plain)).toEqual(project.slideView(room, pack, plain))
+  })
   it('carries its layout and its parts, with a color for every box and the photo as a URL', () => {
     const s = newSession()
     const title = project.slideView(s, pack, at('welcome-1'))!

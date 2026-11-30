@@ -66,7 +66,8 @@ function developmentPart(s: SessionState, pack: Pack, p: PlayerState, facts: Rep
   return { facts: [
     { label: 'Accuracy of your system', value: validated ? percent(st.result.accuracy) : 'No system was validated' },
     { label: 'Accuracy of the proposed system', value: percent(reference) },
-    { label: 'Validations used', value: `${st.validations.length} of ${b.validate.runs}` },
+    // The first validations are free (`validate.free`) and the board of Phase 2 does not count them, so the card does not either.
+    { label: 'Validations used', value: `${Math.max(0, st.validations.length - (b.validate.free ?? 0))} of ${b.validate.runs}` },
   ] }
 }
 
