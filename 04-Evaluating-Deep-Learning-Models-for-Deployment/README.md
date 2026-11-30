@@ -33,19 +33,7 @@ By the end of this session, participants will be able to:
 
 ## Materials
 
-Materials for this lab will be posted here before the meeting.
-
-<!--
-PRESENTERS: Replace the line above with links to your materials. For example:
-
-| Material | Link |
-| --- | --- |
-| Notebook | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/04-Evaluating-Deep-Learning-Models-for-Deployment/YOUR_NOTEBOOK.ipynb) |
-| Slides | [Slides.pdf](./Slides.pdf) |
-
-Also add any setup participants must complete before the session (e.g., accounts, API keys, runtime type).
-See ../CONTRIBUTING.md for full instructions.
--->
+[Open the interactive workshop](https://04.rsna-dll.com/)
 
 ## Before the Session
 
