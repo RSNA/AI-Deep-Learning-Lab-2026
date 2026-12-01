@@ -42,7 +42,8 @@ By the end of this session, participants will be able to:
 | Notebook | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/07-Fine-Tuning-Vision-Language-Models/Lab07_Fine_Tune_a_VLM.ipynb) |
 | Dataset (FracAtlas, 512 px, with report text) | [magnooj/fracatlas-vlm-512](https://huggingface.co/datasets/magnooj/fracatlas-vlm-512) |
 | Fine-tuned LoRA adapter and precomputed results | [magnooj/qwen3-vl-2b-fracatlas-lora](https://huggingface.co/magnooj/qwen3-vl-2b-fracatlas-lora) |
-| Slides for the talks (open in a browser after downloading the folder; arrow keys move, **N** shows speaker notes, Print saves a PDF) | [`Lab07_Slides.html`](./Lab07_Slides.html) |
+| Slides for the talks: PDF to read, or HTML to present (open in a browser after downloading the folder; arrow keys move, **N** shows speaker notes) | [`Lab07_Slides.pdf`](./Lab07_Slides.pdf) · [`Lab07_Slides.html`](./Lab07_Slides.html) |
+| Attendee feedback form | [Open the form](https://docs.google.com/forms/d/e/1FAIpQLSebaB_5ezOlX2GxAC_aJYVBFjrjBgEcCg9ofouv49Y6rvlnxg/viewform) |
 | Training and evaluation scripts | [`training/`](./training) |
 | Diagrams used in the notebook | [`figures/`](./figures) |
 
@@ -76,8 +77,15 @@ The main run takes about 11 minutes on one 80 GB A100. On a smaller GPU, lower `
 ## Before the Session
 
 - Bring a laptop with a recent version of the [Chrome browser](https://www.google.com/chrome/).
-- Make sure you can sign in to a Google account, which you need to run notebooks in [Google Colab](https://colab.research.google.com/).
-- No Hugging Face account or token is needed. In Colab, choose **Runtime → Change runtime type → T4 GPU** to use the optional live parts.
+- **Running the notebook is optional.** It has already been run, and every output and graph is saved in it, so you can follow the whole lab by scrolling.
+- If you have run Colab notebooks before and want to run it yourself: sign in to a Google account in [Google Colab](https://colab.research.google.com/) and choose **Runtime → Change runtime type → T4 GPU**. Free T4 GPUs are limited, so Colab may not give you one.
+- No Hugging Face account or token is needed.
+
+## Attendee Feedback
+
+<a href="https://docs.google.com/forms/d/e/1FAIpQLSebaB_5ezOlX2GxAC_aJYVBFjrjBgEcCg9ofouv49Y6rvlnxg/viewform"><img src="../assets/attendee-feedback-qr.png" alt="QR code for the RSNA 2026 Deep Learning Labs attendee feedback form" width="200"></a>
+
+**[Open the feedback form](https://docs.google.com/forms/d/e/1FAIpQLSebaB_5ezOlX2GxAC_aJYVBFjrjBgEcCg9ofouv49Y6rvlnxg/viewform)**, or scan the QR code above.
 
 ---
 
