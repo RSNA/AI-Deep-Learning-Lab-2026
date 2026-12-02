@@ -36,8 +36,8 @@ By the end of this session, participants will be able to:
 | Part | Material | Open |
 |---|---|---|
 | Talk 1 · Prompt Engineering Fundamentals (Tugba Akinci D'Antonoli) | [Lecture1-Prompt-Engineering.ipynb](Lecture1-Prompt-Engineering.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/05-Vibe-Coding-101/Lecture1-Prompt-Engineering.ipynb) |
-| Talk 2 · Vibe Coding 101 (Keno Bressem)
-| Hands-on · From Idea to Prototype (Walter Wiggins) | to be added | |
+| Talk 2 · Vibe Coding 101 (Keno Bressem) | Game | https://kbressem.de/vibecoding/ |
+| Hands-on · From Idea to Prototype (Walter Wiggins) | https://github.com/RSNA/AI-Deep-Learning-Lab-2026/blob/main/05-Vibe-Coding-101/Facilitator%20Guide%20-%20Vibe%20Coding%20Demo.pdf | https://colab.research.google.com/github/RSNA/AI-Deep-Learning-Lab-2026/blob/main/05-Vibe-Coding-101/RSNA_DLL_26_vibe_coding.ipynb |
 
 The notebook follows the talk step by step (how LLMs work, prompt-engineering techniques, building and testing a small tool, safeguards) and ends with a hands-on part for building your own tool.
 All example reports are synthetic. **Never enter patient data.**
