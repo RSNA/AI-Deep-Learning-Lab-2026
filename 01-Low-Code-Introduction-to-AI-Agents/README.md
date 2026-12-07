@@ -14,6 +14,7 @@
 
 | Material | Link |
 | --- | --- |
+| Slides | [slides.pdf](./slides.pdf) |
 | Instructions (step-by-step screenshots) | [instructions.pdf](./instructions.pdf) |
 
 ## Demo
