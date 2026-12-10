@@ -4,7 +4,7 @@
 import { fromPackMap, mapShape, overPools, phase3Build, readyDetails, readyReasons, ruledLines, tileMinutes, type BuildFile, type CanvasMap as PackCanvasMap, type Pack } from '@lab02/content-schema'
 import type {
   Board, BoardColumn, BoardRow, Character, Clock, ColumnId, DevelopmentContent, DevelopmentView,
-  LadderRung, Moment, PackArt, PhaseId, PlanningContent, PlanningView, PlayerView, ScreenView, SessionInfo,
+  LadderRung, Moment, PackArt, PhaseId, PhasePlan, PlanningContent, PlanningView, PlayerView, ScreenView, SessionInfo,
   ReviewBase, ReviewMine, SlideView, Standing, StageId, SystemPublic, SystemRef,
 } from '@lab02/protocol'
 import type { HostDeck, HostInspect, HostPlayerRow, HostView } from '@lab02/protocol/host'
@@ -18,7 +18,7 @@ import { mapHints } from '../hints.ts'
 import { actionView, boardNumber, canvasContent, canvasLegend, detailView, incompleteTiles, mapView, marksView, missedView, referenceViews, runningView, tileView } from './canvas.ts'
 import { maintainingContent, maintainingInspect, maintainingStatus, maintainingView } from './maintaining.ts'
 import { deckSlides, sectionOf } from '../deck.ts'
-import { SEGMENT_OF_STAGE, guideLengthMs, kindOf, nextStageOf, shownScene, slidesMirrored } from '../session.ts'
+import { SEGMENT_OF_STAGE, guideLengthMs, kindOf, nextStageOf, shownScene, slidesMirrored, stageLengthMs } from '../session.ts'
 import type { DevelopmentState, GameMs, MomentRef, PlayerId, PlayerLetter, PlayerState, SessionState } from '../state.ts'
 import { reportCard, reportCardShown } from './reportCard.ts'
 
@@ -44,6 +44,38 @@ export function sessionInfo(s: SessionState, pack: Pack, publicUrl: string): Ses
     // session that is open (section 7.2), so a room reads and types one short address.
     joinUrl: publicUrl.replace(/\/$/, ''),
     phaseLabels: { planning: ph.planning.label, development: ph.development.label, maintaining: ph.maintaining.label },
+  }
+}
+
+/** The game seconds each phase plays in the lab: its timed stage, as the content sets it. */
+function labSeconds(pack: Pack): Record<PhaseId, number> {
+  const seconds = (phase: PhaseId) => {
+    const stage = PLAY_STAGES.find((st) => phaseOfStage(st) === phase)
+    return stage ? (stageLengthMs(pack, stage) ?? 0) / 1000 : 0
+  }
+  return { planning: seconds('planning'), development: seconds('development'), maintaining: seconds('maintaining') }
+}
+
+/**
+ * The speed of the clock at 1× in each phase of a game of the standalone site (section 17.1).
+ * There every phase runs as long as the longest phase of the lab, so a shorter phase runs its
+ * clock slower. The game time of every phase stays what the lab had, and it is scored the same.
+ */
+export function phaseBases(pack: Pack): Record<PhaseId, number> {
+  const lab = labSeconds(pack)
+  const equal = Math.max(...PHASES.map((p) => lab[p]))
+  return { planning: lab.planning / equal, development: lab.development / equal, maintaining: lab.maintaining / equal }
+}
+
+/** Each phase by its name and how long it plays at 1× on the standalone site, the same for every phase: what its start page offers to pace (section 17.1). */
+export function phasePlan(pack: Pack): PhasePlan {
+  const ph = pack.game.phases
+  const lab = labSeconds(pack)
+  const equal = Math.round(Math.max(...PHASES.map((p) => lab[p])))
+  return {
+    planning: { label: ph.planning.label, playSeconds: equal },
+    development: { label: ph.development.label, playSeconds: equal },
+    maintaining: { label: ph.maintaining.label, playSeconds: equal },
   }
 }
 
@@ -107,12 +139,13 @@ export function packArt(pack: Pack): PackArt {
   }
 }
 
-export function clockView(s: SessionState, pack: Pack, clk: { gameMs: GameMs; running: boolean; scale: number }): Clock {
+export function clockView(s: SessionState, pack: Pack, clk: { gameMs: GameMs; running: boolean; scale: number; base?: number }): Clock {
   const guide = guideLengthMs(pack, s.stage)
   return {
     gameMs: clk.gameMs,
     running: clk.running,
     scale: clk.scale,
+    ...(clk.base !== undefined ? { base: clk.base } : {}),
     stage: s.stage,
     stageEndsAtMs: s.stageEndsAtMs,
     guideEndsAtMs: guide === null ? null : s.stageStartedMs + guide,

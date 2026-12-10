@@ -5304,6 +5304,32 @@ changes is where the engine runs.
   it, forty games at most, and the oldest that ended goes first. It does not follow its player
   to another device. In a browser that keeps nothing after the window closes (some private
   windows) the game plays from memory and the start page says so.
+- **A landing page and a start page.** `/` is the landing page (`pages/Landing.tsx`): what the
+  game is, that it was first played live at RSNA 2026 in Deep Learning Lab 02 and is now open to
+  everyone as a single-player game, the three phases with the time each has at 1×, and a
+  button to play. `/home` is the start page: the games of this browser and the form of a new
+  game. An address that belongs to a session with a facilitator leads to `/`.
+- **Phases of the same length** (added 2026-12-10, at Pouria's request). In the lab the first
+  phase played 10½ minutes and the other two 15. On the standalone site every phase runs as long
+  as the longest one at 1×. A shorter phase runs its clock slower: `project.phaseBases` gives the
+  speed of the clock at 1× in each phase (its play seconds over the longest), kept with the record
+  of the game as `bases`. The clock runs at the speed of the player times the base of the stage
+  on screen, and the clock view carries `base`. The client divides game time by it in the timer
+  and in every wait it counts down (`baseOf` in `lib/clock.ts`), and the Speed buttons show the
+  scale over the base (`speedOf`). The game time of a phase stays what the lab had, so the game
+  is scored as in the lab. A game kept before this change has no `bases` and keeps the lengths
+  of the lab. A server sends no `base`, and its games are as before.
+- **A pace for each phase** (added 2026-12-09, at Pouria's request). The form of a new game
+  offers four times for each phase, the same for every phase: the time at 1× and the times of
+  the clock at 2×, ½× and ¼× (`PACE_SPEEDS` in `pages/Start.tsx`). A pace is a speed of `SOLO_SPEEDS`, sent as
+  `paces` in `POST /api/solo` and kept with the record of the game. When a phase opens, the
+  clock takes the pace of that phase, once: the Speed buttons change it at any time during the
+  phase, and a reload does not set it again. As with the Speed buttons, the engine counts in game
+  time and never sees the pace, so a paced game is scored like any other, and the timer still
+  counts the minutes a phase has at 1×. A game with no `paces` (a game kept before this change) opens
+  each phase at the speed its clock has. `GET /api/open` of the standalone site carries
+  `phases` (`project.phasePlan`: the name of each phase and the seconds it plays at 1×), which
+  the two pages show. A server ignores `paces` and does not send `phases`.
 
 ### 17.2 How it is built
 
@@ -5319,7 +5345,8 @@ report card back on another device.
   does what a room of the server does for a session (section 7.3): it stamps a command with
   game time, hands it to the engine, sends the views the engine marks as changed, and every
   message passes its strict schema first. The clock stands while the player is away and runs
-  at the speed the player sets. A page that was asleep (no tick for ninety seconds) does not
+  at the speed the player sets, and each phase opens at the pace the player chose for it before
+  the game (section 17.1). A page that was asleep (no tick for ninety seconds) does not
   count that time. A game is written half a second after it changed, at every stage change, and
   when the page is hidden.
 - `src/local/server.ts`, `LocalServer`: answers `GET /api/open`, `POST /api/solo`,
@@ -5363,5 +5390,10 @@ static host will do when it serves `index.html` for unknown addresses.
 
 `packages/standalone/test/local.test.ts` drives the server of the page the way a browser does:
 a whole game from the lobby to the report card, a game that comes back in a tab opened later,
-a result that outlives its pack, the clock (away, speed, a page that slept), two tabs, the cap
-of forty games, and a kept result of a session. `npm run check` runs it.
+a result that outlives its pack, the clock (away, speed, a page that slept), the pace of each
+phase (refused when it is no speed of the clock, set when a phase opens, kept through a reload),
+phases of the same length (the base of each phase, and the lengths of the lab in a game kept
+before), two tabs, the cap of forty games, and a kept result of a session. `npm run check` runs it.
+`e2e-standalone/` walks the landing page and the start page (the same four times for every
+phase), a game whose first phase opens at the pace chosen for it with its timer as long as the
+longest phase, and a whole game, at laptop and phone size.

@@ -4,7 +4,7 @@
 // the engine marks as changed, and keeps the game in the storage of the browser.
 import type { Pack } from '@lab02/content-schema'
 import { advance, apply, createSession, project, soloCommand, type ApplyResult, type Outcome, type SessionState } from '@lab02/engine'
-import { CLOSE, PHASES, PROTOCOL_VERSION, PhaseContent, PlayerCommand, PlayerServerMessage, type ErrorCode, type PhaseId, type StageId } from '@lab02/protocol'
+import { CLOSE, PHASES, PLAY_STAGES, PROTOCOL_VERSION, PhaseContent, PlayerCommand, PlayerServerMessage, phaseOfStage, type ErrorCode, type PhaseId, type SoloPaces, type StageId } from '@lab02/protocol'
 import type { GameRecord, GameStorage } from './storage.ts'
 
 export type Env = {
@@ -20,7 +20,8 @@ export type Env = {
 /** The player's end of a game: the socket the client holds. */
 export type Wire = { send(msg: unknown): void; close(code: number): void }
 
-type ClockState = { gameMs: number; running: boolean; scale: number; wallAt: number }
+/** `base` is the speed of the clock at 1× in the stage on screen: the scale is the speed of the player times it. */
+type ClockState = { gameMs: number; running: boolean; scale: number; base: number; wallAt: number }
 type AckRecord = { ok: boolean; error?: ErrorCode; data?: unknown }
 
 export const SOLO_LABEL = 'Single player'
@@ -61,14 +62,14 @@ export class LocalGame {
     this.state = state
     const wall = env.wallNow()
     // A game comes back with its clock standing: it runs again when its player is connected.
-    this.clock = { gameMs: rec.clock.gameMs, running: false, scale: rec.clock.scale, wallAt: wall }
+    this.clock = { gameMs: rec.clock.gameMs, running: false, scale: rec.clock.scale, base: this.baseOf(state.stage), wallAt: wall }
     this.lastWrite = wall
     this.lastClockWrite = wall
     this.lastTick = wall
   }
 
   /** A new game for one practice. The caller has checked the name. */
-  static create(env: Env, opts: { code: string; name: string; avatar: string | null; playerId: string; token: string; rejoinCode: string }):
+  static create(env: Env, opts: { code: string; name: string; avatar: string | null; playerId: string; token: string; rejoinCode: string; paces?: SoloPaces | null }):
     { ok: true; game: LocalGame } | { ok: false; error: ErrorCode } {
     const state = createSession(env.pack, { code: opts.code, label: SOLO_LABEL, mode: 'rehearsal', kind: 'solo', nowMs: 0 })
     const res = apply(state, env.pack, { actor: 'system', type: 'join', payload: { playerId: opts.playerId, name: opts.name, avatar: opts.avatar, system: null } }, 0)
@@ -76,7 +77,7 @@ export class LocalGame {
     const rec: GameRecord = {
       code: opts.code, created: env.wallNow(), closed: null, stage: state.stage, name: state.players[opts.playerId]!.name,
       contentHash: env.pack.hash, playerId: opts.playerId, rejoinCode: opts.rejoinCode, token: opts.token,
-      clock: { gameMs: 0, scale: 1 }, state: JSON.stringify(state), card: null, review: null,
+      clock: { gameMs: 0, scale: 1 }, paces: opts.paces ?? null, bases: project.phaseBases(env.pack), state: JSON.stringify(state), card: null, review: null,
     }
     return { ok: true, game: new LocalGame(env, rec, state) }
   }
@@ -105,11 +106,17 @@ export class LocalGame {
   }
 
   private clockInfo() {
-    return { gameMs: Math.round(this.now()), running: this.clock.running, scale: this.clock.scale }
+    return { gameMs: Math.round(this.now()), running: this.clock.running, scale: this.clock.scale, ...(this.rec.bases ? { base: this.clock.base } : {}) }
   }
 
-  private setClock(running: boolean, scale = this.clock.scale): void {
-    this.clock = { gameMs: this.now(), running, scale, wallAt: this.env.wallNow() }
+  /** The speed of the clock at 1× in a stage: below 1 in a phase shorter than the longest one, and 1 out of the phases. */
+  private baseOf(stage: StageId): number {
+    const phase = phaseOfStage(stage)
+    return phase && this.rec.bases ? this.rec.bases[phase] : 1
+  }
+
+  private setClock(running: boolean, scale = this.clock.scale, base = this.clock.base): void {
+    this.clock = { gameMs: this.now(), running, scale, base, wallAt: this.env.wallNow() }
     this.dirty = true
     this.sendClock()
   }
@@ -149,11 +156,18 @@ export class LocalGame {
     if (out.dirty === 'all' || out.dirty.includes(this.playerId)) this.sendView()
     let stageChanged = false
     let beat = false
+    let pace: number | null = null
+    const base = this.baseOf(this.state.stage)
     for (const ev of out.events) {
       switch (ev.kind) {
-        case 'stage':
+        case 'stage': {
           stageChanged = true
+          // A phase that opens starts at the pace its player chose before the game. It is set
+          // when the phase opens and never again, so the Speed buttons keep the last word.
+          const phase = PLAY_STAGES.includes(ev.stage) ? phaseOfStage(ev.stage) : null
+          if (phase && this.rec.paces) pace = this.rec.paces[phase]
           break
+        }
         case 'beat':
           beat = true
           break
@@ -168,6 +182,12 @@ export class LocalGame {
           this.setClock(false)
           break
       }
+    }
+    // The speed of the player carries over from one stage to the next, and a phase that opens
+    // takes its pace. The scale follows the base of the stage either way.
+    if (!this.state.closed && (pace !== null || base !== this.clock.base)) {
+      const scale = (pace ?? this.clock.scale / this.clock.base) * base
+      if (scale !== this.clock.scale || base !== this.clock.base) this.setClock(this.clock.running, scale, base)
     }
     if (stageChanged) {
       this.keepResults()
@@ -328,7 +348,7 @@ export class LocalGame {
     if (parsed.data.type === 'solo.speed') {
       if (this.state.closed) return ack({ ok: false, error: 'wrong_stage' })
       const { speed } = parsed.data.payload
-      if (speed !== this.clock.scale) this.setClock(this.clock.running, speed)
+      if (speed * this.clock.base !== this.clock.scale) this.setClock(this.clock.running, speed * this.clock.base)
       return ack({ ok: true })
     }
     // The player moves the game on (section 6.14). Each of those commands is applied as the

@@ -501,6 +501,71 @@ input.field.bad { border-color: var(--bad); }
 .restartbar { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
   background: var(--sun); color: var(--on); border-bottom: 3px solid var(--line); font-weight: 800; font-size: 15px; }
 .newgame { border-color: var(--good); }
+/* The landing page of the standalone game (section 17.1), in the look of the slides */
+.lp { max-width: 960px; width: 100%; margin: 0 auto; padding: 22px 16px 36px; display: flex; flex-direction: column; gap: 28px; }
+/* The top: the title across the page, then the lead and its button beside where the game started */
+.lp-hero { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: "title title" "intro origin";
+  column-gap: 28px; row-gap: 16px; align-items: start; }
+.lp-title { grid-area: title; display: flex; flex-direction: column; gap: 8px; }
+.lp-title h1 { font-size: 56px; text-wrap: balance; }
+.lp-intro { grid-area: intro; display: flex; flex-direction: column; gap: 20px; }
+.lp-lead { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; }
+.lp-origin { grid-area: origin; }
+.lp-origin p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.lp-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.lp-play { padding: 0 22px; }
+.lp-games { min-height: 60px; font-size: 24px; box-shadow: 4px 4px 0 var(--shade); }
+.lp-section { display: flex; flex-direction: column; gap: 14px; }
+.lp-h2 { font-size: 34px; }
+/* Every box of the page shares one head height and one inner edge */
+.lp .panel-head, .lp-card-head { min-height: 46px; padding: 6px 14px; }
+.lp .panel-body { padding: 12px 14px 14px; }
+.lp-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.lp-card { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--shade); }
+.lp-card-head { display: flex; align-items: center; gap: 10px; background: var(--tone); color: var(--on);
+  border-bottom: 3px solid var(--line); font-family: var(--face); font-size: 24px; line-height: 1.05; }
+.lp-tag { flex-shrink: 0; padding: 0 8px; background: #ffffff; color: #1d2140; border: 2px solid #1d2140; font-size: 18px; line-height: 1.3; white-space: nowrap; }
+.lp-card-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.lp-card-text p { margin: 0; }
+.lp-mins { margin-top: auto; padding-top: 8px; border-top: 3px solid var(--soft); font-size: 13px; font-weight: 800; color: var(--muted); }
+.lp-flow { margin: 0; font-size: 15px; line-height: 1.5; }
+.lp-know { margin: 0; display: flex; flex-direction: column; }
+.lp-know-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 2px solid var(--soft); }
+.lp-know-row:first-child { padding-top: 0; }
+.lp-know-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.lp-know dt { font-family: var(--face); font-size: 20px; line-height: 1.2; }
+.lp-know dd { margin: 0; font-size: 15px; line-height: 1.45; }
+.lp-about { margin: 0; font-size: 15px; line-height: 1.45; }
+.lp-source { align-self: flex-start; padding: 0; min-height: 32px; display: inline-flex; align-items: center; }
+.lp-end { display: flex; justify-content: center; }
+@media (max-width: 900px) {
+  .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "intro" "origin"; }
+}
+@media (max-width: 760px) {
+  .lp { gap: 24px; }
+  .lp-title h1 { font-size: 40px; }
+  .lp-lead { font-size: 17px; }
+  .lp-h2 { font-size: 30px; }
+  .lp-cards { grid-template-columns: minmax(0, 1fr); }
+  .lp-ctas .btn, .lp-end .btn { flex: 1 1 100%; }
+  .lp-know-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* The start page of the standalone game: how long each phase runs */
+/* A line above sets the times apart from the player's name */
+.pacebox { margin-top: 4px; padding-top: 14px; border-top: 3px solid var(--soft); }
+.pace { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pace legend { padding: 0; margin-bottom: 2px; font-size: 14px; font-weight: 800; }
+.pacerow { display: flex; flex-direction: column; gap: 4px; }
+.pacename { font-size: 14px; font-weight: 800; }
+.paceseg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; color: var(--ink); }
+.paceseg button[aria-pressed='true'] { color: var(--on); }
+.pacemin { font-family: var(--face); font-size: 20px; line-height: 1.05; }
+.pacesub { font-family: var(--text); font-size: 12px; font-weight: 800; opacity: 0.85; }
+.pacetotal { font-size: 14px; font-weight: 800; }
+.pacenote { margin: 0; padding: 10px 12px; border: 3px solid var(--line); background: var(--sun-bg); font-size: 14px; line-height: 1.45; }
+@media (max-width: 620px) { .pacemin { font-size: 17px; } }
+.start-title { text-wrap: balance; }
+@media (max-width: 760px) { .start-title { font-size: 40px; } }
 /* The start page: the games of this browser, and the field for a session code */
 .gamelist { display: flex; flex-direction: column; }
 .gamerow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; min-height: 56px; padding: 8px 0; border-bottom: 2px solid var(--soft); }

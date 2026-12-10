@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadPack, type Pack } from '@lab02/content-schema'
-import { GameConnection, Review, playerApi, type ConnStatus, type GameSummary, type PlayerView } from '@lab02/protocol'
+import { GameConnection, Review, playerApi, type Clock, type ConnStatus, type GameSummary, type PlayerView } from '@lab02/protocol'
 import { LocalServer, keptKey, type Channel, type KeptGame } from '../src/local/server.ts'
 import { memoryStorage, type GameStorage } from '../src/local/storage.ts'
 
@@ -12,8 +12,16 @@ const DEMO = fileURLToPath(new URL('../../../content-demo', import.meta.url))
 const loaded = loadPack(DEMO)
 if (!loaded.ok) throw new Error('the demo pack does not load')
 const pack: Pack = loaded.pack
+/** How long each phase plays in the lab, in game seconds, and the speed of its clock at 1× on the standalone site: every phase as long as the longest. */
+const lab = {
+  planning: pack.game.phases.planning.play_seconds,
+  development: pack.game.phases.development.play_seconds,
+  maintaining: pack.game.phases.maintaining.play_seconds ?? pack.game.phases.maintaining.rounds * pack.game.phases.maintaining.round_seconds,
+}
+const longest = Math.max(lab.planning, lab.development, lab.maintaining)
+const base = { planning: lab.planning / longest, development: lab.development / longest, maintaining: lab.maintaining / longest }
 
-type Bot = { conn: GameConnection; token: string; rejoinCode: string; session: string; stage: string | null; view: PlayerView | null; status: ConnStatus; seen: string[] }
+type Bot = { conn: GameConnection; token: string; rejoinCode: string; session: string; stage: string | null; view: PlayerView | null; clock: Clock | null; status: ConnStatus; seen: string[] }
 type Srv = { server: LocalServer; api: ReturnType<typeof playerApi>; storage: GameStorage; wall: { now: number } }
 
 const cleanups: (() => Promise<void> | void)[] = []
@@ -40,9 +48,11 @@ function tab(storage: GameStorage = memoryStorage(), opts: { channel?: Channel; 
 
 function attach(srv: Srv, r: { token: string; rejoinCode: string; session: string }): Bot {
   const conn = new GameConnection({ url: 'local', token: r.token, build: 'test', WebSocketImpl: srv.server.WebSocket, minDelayMs: 5, maxDelayMs: 20 })
-  const bot: Bot = { conn, token: r.token, rejoinCode: r.rejoinCode, session: r.session, stage: null, view: null, status: 'connecting', seen: [] }
+  const bot: Bot = { conn, token: r.token, rejoinCode: r.rejoinCode, session: r.session, stage: null, view: null, clock: null, status: 'connecting', seen: [] }
   conn.on('*', (m) => {
     bot.seen.push(m.t)
+    const c = (m as { clock?: Clock }).clock
+    if (c) bot.clock = c
     const v = (m as { view?: PlayerView }).view
     if ((m.t === 'welcome' || m.t === 'view') && v) { bot.view = v; bot.stage = v.stage }
   })
@@ -84,6 +94,13 @@ describe('the server inside the browser', () => {
     const srv = tab()
     const open = await srv.api.open()
     expect(open.ok && open.data).toMatchObject({ session: null, solo: true, soloPasscode: false })
+    // The start page offers a pace for each phase. Every phase plays as long as the longest one.
+    expect(lab.planning).not.toBe(longest)
+    expect(open.ok && open.data.phases).toEqual({
+      planning: { label: pack.game.phases.planning.label, playSeconds: longest },
+      development: { label: pack.game.phases.development.label, playSeconds: longest },
+      maintaining: { label: pack.game.phases.maintaining.label, playSeconds: longest },
+    })
     expect(await srv.api.session('ABC234')).toMatchObject({ ok: false, status: 404, error: 'unknown_session' })
     expect(await srv.api.join({ code: 'ABC234', name: 'A Stranger' })).toMatchObject({ ok: false, status: 404 })
     expect(await srv.api.rejoin({ code: 'ABC234', rejoinCode: 'ABCDEF' })).toMatchObject({ ok: false, status: 404 })
@@ -213,14 +230,15 @@ describe('the server inside the browser', () => {
     const clockOf = async () => (await storage.get(bot.session))!.clock.gameMs
     const tick = async (ms: number) => { wall.now += ms; await sleep(30) }
 
+    // The first phase of the demo is shorter than the longest, so its clock runs at its base.
     await tick(4000)
     const t0 = await clockOf()
     await tick(4000)
-    expect(await clockOf() - t0).toBe(4000)
+    expect(await clockOf() - t0).toBeCloseTo(4000 * base.planning, 6)
     expect((await bot.conn.command('solo.speed', { speed: 2 })).ok).toBe(true)
     const t1 = await clockOf()
     await tick(4000)
-    expect(await clockOf() - t1).toBe(8000)
+    expect(await clockOf() - t1).toBeCloseTo(8000 * base.planning, 6)
     expect((await bot.conn.command('solo.speed', { speed: 3 })).error).toBe('bad_message')
     expect((await bot.conn.command('solo.speed', { speed: 1 })).ok).toBe(true)
 
@@ -239,7 +257,90 @@ describe('the server inside the browser', () => {
     const back = attach(srv, bot)
     await until(() => back.stage === 'planning.play')
     await tick(4000)
-    expect(await clockOf() - t3).toBe(4000)
+    expect(await clockOf() - t3).toBeCloseTo(4000 * base.planning, 6)
+  })
+
+  it('starts each phase at the pace its player chose, as long as the longest phase at 1×, lets the Speed buttons change it, and keeps that through a reload', async () => {
+    const wall = { now: 1_000_000 }
+    const storage = memoryStorage()
+    const srv = tab(storage, { wall })
+    expect(await srv.api.solo({ name: 'Wrong Pace', paces: { planning: 3, development: 1, maintaining: 1 } as never })).toMatchObject({ ok: false, status: 400, error: 'bad_message' })
+    const paces = { planning: 0.5, development: 2, maintaining: 0.25 } as const
+    const r = await srv.api.solo({ name: 'Paced Branch', paces })
+    if (!r.ok) throw new Error(`refused: ${r.error}`)
+    const bot = attach(srv, r.data)
+    await until(() => bot.stage !== null, 5000, 'welcome')
+    const rec = async () => (await storage.get(bot.session))!
+    expect((await rec()).paces).toEqual(paces)
+    expect((await rec()).bases).toEqual(base)
+    // The slides before a phase run at the speed the clock has.
+    expect((await rec()).clock.scale).toBe(1)
+    const tick = async (ms: number) => { wall.now += ms; await sleep(30) }
+
+    // The first phase is shorter in the lab, so its clock runs slower: at the pace times its base.
+    // The browser hears the base and counts the timer in the seconds of the longest phase.
+    await moveTo(bot, 'planning.play')
+    await tick(10)
+    expect((await rec()).clock.scale).toBe(0.5 * base.planning)
+    await until(() => bot.clock?.stage === 'planning.play' && bot.clock.base === base.planning, 5000, 'the clock of the phase')
+    expect(bot.clock!.scale / bot.clock!.base!).toBe(0.5)
+    await tick(4000)
+    const t0 = (await rec()).clock.gameMs
+    await tick(4000)
+    expect((await rec()).clock.gameMs - t0).toBeCloseTo(2000 * base.planning, 6)
+
+    // The Speed buttons have the last word in the phase, and a reload does not set the pace again.
+    expect((await bot.conn.command('solo.speed', { speed: 4 })).ok).toBe(true)
+    await tick(600)
+    expect((await rec()).clock.scale).toBe(4 * base.planning)
+    bot.conn.close()
+    await srv.server.stop()
+    const again = tab(storage, { wall })
+    const back = attach(again, bot)
+    await until(() => back.stage === 'planning.play', 5000, 'back in the game')
+    await tick(600)
+    expect((await rec()).clock.scale).toBe(4 * base.planning)
+
+    // The next phases open at their own paces, each times its own base.
+    await moveTo(back, 'development.play')
+    await tick(10)
+    expect((await rec()).clock.scale).toBe(2 * base.development)
+    await moveTo(back, 'maintaining.year')
+    await tick(10)
+    expect((await rec()).clock.scale).toBe(0.25 * base.maintaining)
+  })
+
+  it('keeps the lengths of the lab in a game kept before the phases were made the same length', async () => {
+    const wall = { now: 1_000_000 }
+    const storage = memoryStorage()
+    const srv = tab(storage, { wall })
+    const r = await srv.api.solo({ name: 'Older Branch', paces: { planning: 1, development: 1, maintaining: 1 } })
+    if (!r.ok) throw new Error(`refused: ${r.error}`)
+    const bot = attach(srv, r.data)
+    await until(() => bot.stage !== null, 5000, 'welcome')
+    bot.conn.close()
+    await srv.server.stop()
+    const { bases: _, ...older } = (await storage.get(r.data.session))!
+    await storage.put(older)
+    const again = tab(storage, { wall })
+    const back = attach(again, bot)
+    await until(() => back.stage !== null, 5000, 'back in the game')
+    await moveTo(back, 'planning.play')
+    await sleep(30)
+    expect((await storage.get(r.data.session))!.clock.scale).toBe(1)
+    expect(back.clock?.base).toBeUndefined()
+  })
+
+  it('opens every phase at the speed the clock has when no pace was chosen', async () => {
+    const storage = memoryStorage()
+    const srv = tab(storage)
+    const bot = await start(srv, 'Plain Branch')
+    expect((await storage.get(bot.session))!.paces).toBeNull()
+    await moveTo(bot, 'planning.play')
+    expect((await bot.conn.command('solo.speed', { speed: 2 })).ok).toBe(true)
+    await moveTo(bot, 'development.play')
+    await sleep(30)
+    expect((await storage.get(bot.session))!.clock.scale).toBe(2 * base.development)
   })
 
   it('is played in one tab at a time: a second tab takes the game with what the first one did', async () => {

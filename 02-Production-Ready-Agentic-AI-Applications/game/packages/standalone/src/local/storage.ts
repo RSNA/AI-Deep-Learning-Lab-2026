@@ -1,7 +1,7 @@
 // Where the standalone game keeps its games: the IndexedDB of the browser, one record a game.
 // A browser that has no IndexedDB (some private windows) keeps them in memory, so the game
 // still plays and is gone when the tab closes.
-import type { StageId } from '@lab02/protocol'
+import type { PhaseId, SoloPaces, StageId } from '@lab02/protocol'
 
 /** One single-player game, as it is kept between two visits. */
 export type GameRecord = {
@@ -17,6 +17,13 @@ export type GameRecord = {
   rejoinCode: string
   token: string
   clock: { gameMs: number; scale: number }
+  /** The speed each phase starts at, as the player chose it before the game. Absent in a game kept before 2026-12-09: each phase starts at the speed the clock has. */
+  paces?: SoloPaces | null
+  /**
+   * The speed of the clock at 1× in each phase, so that every phase runs as long as the longest
+   * one (section 17.1). Absent in a game kept before 2026-12-10: its phases run as long as in the lab.
+   */
+  bases?: Record<PhaseId, number> | null
   /** The state of the engine, as JSON. */
   state: string
   /** The report card and the game to look at again, as JSON, from the first scored phase on. */

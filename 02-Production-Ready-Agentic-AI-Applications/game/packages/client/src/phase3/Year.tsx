@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { InboxItem, MaintainingContent, MaintainingView, Welcome } from '@lab02/protocol'
 import { Portrait, Sheet } from '../components/ui.tsx'
-import { gameNow, useTick } from '../lib/clock.ts'
+import { baseOf, gameNow, useTick } from '../lib/clock.ts'
 import { Paragraphs } from '../lib/marks.tsx'
 import { usePlayer } from '../lib/player.ts'
 import { useNarrow } from '../phase1/Phase1.tsx'
@@ -20,7 +20,7 @@ export function useRoundLeft(mv: MaintainingView): number | null {
   const clock = usePlayer((s) => s.clock)
   const end = mv.round.endsAtMs
   if (end === null || !clock) return null
-  return Math.max(0, (end - gameNow(clock)) / 1000)
+  return Math.max(0, (end - gameNow(clock)) / 1000 / baseOf(clock))
 }
 
 /**

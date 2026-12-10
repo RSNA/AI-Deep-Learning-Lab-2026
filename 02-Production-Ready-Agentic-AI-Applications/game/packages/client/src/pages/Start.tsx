@@ -2,8 +2,9 @@
 // session a facilitator has open, a single-player game while that is switched on, every game
 // this browser played with its result, and the field for a session code.
 import { useCallback, useEffect, useState } from 'react'
-import { normalizeCode, type GameSummary, type OpenSession } from '@lab02/protocol'
-import { COPY } from '../copy.ts'
+import { PHASES, normalizeCode, type GameSummary, type OpenSession, type PhasePlan, type SoloPaces, type SoloSpeed } from '@lab02/protocol'
+import { COPY, PHASE_NUMBER } from '../copy.ts'
+import { minutesText, speedLabel } from '../lib/clock.ts'
 import { plainError } from '../lib/errors.ts'
 import { api, gamesAreKept, standalone } from '../lib/net.ts'
 import { enterGame } from '../lib/player.ts'
@@ -73,8 +74,48 @@ export function GameList({ games, kept, go }: { games: GameSummary[]; kept: Kept
   )
 }
 
-function SoloForm({ rule, go, needsPasscode }: { rule: { min: number; max: number }; go: (path: string) => void; needsPasscode: boolean }) {
+/** The paces a player may give a phase, from the shortest time to the longest. Each is a speed of the clock. */
+const PACE_SPEEDS: readonly SoloSpeed[] = [2, 1, 0.5, 0.25]
+const LAB_PACES: SoloPaces = { planning: 1, development: 1, maintaining: 1 }
+
+/**
+ * How long each phase of a single-player game runs (section 17.1). A pace is the speed the clock
+ * of a phase starts at, shown as the minutes it gives, so the timer and the Speed buttons of the
+ * game mean what they always meant.
+ */
+function PacePicker({ phases, paces, setPaces }: { phases: PhasePlan; paces: SoloPaces; setPaces: (p: SoloPaces) => void }) {
+  const total = PHASES.reduce((t, p) => t + phases[p].playSeconds / paces[p], 0)
+  return (
+    <div className="pacebox">
+      <fieldset className="pace">
+        <legend className="lbl">{COPY.paceTitle}</legend>
+        <div className="hint">{COPY.paceLine(minutesText(phases[PHASES[0]].playSeconds))}</div>
+        {PHASES.map((p) => (
+          <div key={p} className="pacerow">
+            <span id={`pace-${p}`} className="pacename">{COPY.phaseTag(PHASE_NUMBER[p], phases[p].label)}</span>
+            <div className="seg paceseg" role="group" aria-labelledby={`pace-${p}`}>
+              {PACE_SPEEDS.map((x) => {
+                const min = minutesText(phases[p].playSeconds / x)
+                return (
+                  <button key={x} type="button" aria-pressed={paces[p] === x} aria-label={COPY.paceOption(min, speedLabel(x))} onClick={() => setPaces({ ...paces, [p]: x })}>
+                    <span className="pacemin">{COPY.paceMinutes(min)}</span>
+                    <span className="pacesub">{x === 1 ? `${speedLabel(x)} · ${COPY.paceUsual}` : speedLabel(x)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+        <div className="pacetotal" role="status">{COPY.paceTotal(minutesText(total))}</div>
+        <p className="pacenote">{COPY.paceSpeed}</p>
+      </fieldset>
+    </div>
+  )
+}
+
+function SoloForm({ rule, go, needsPasscode, phases }: { rule: { min: number; max: number }; go: (path: string) => void; needsPasscode: boolean; phases?: PhasePlan | undefined }) {
   const [last] = useState(() => store.last())
+  const [paces, setPaces] = useState<SoloPaces>(LAB_PACES)
   const [avatar, setAvatar] = useState<string>(() => firstAvatar(last))
   const [name, setName] = useState(() => last?.name ?? '')
   const [passcode, setPasscode] = useState('')
@@ -85,7 +126,7 @@ function SoloForm({ rule, go, needsPasscode }: { rule: { min: number; max: numbe
     if (busy) return
     setBusy(true)
     setErr(null)
-    const r = await api.solo({ name, avatar, ...(needsPasscode ? { passcode } : {}) })
+    const r = await api.solo({ name, avatar, ...(needsPasscode ? { passcode } : {}), ...(phases ? { paces } : {}) })
     setBusy(false)
     if (!r.ok) { setErr(r.error); return }
     enterGame(r.data, { name: name.trim(), label: COPY.soloWord, kind: 'solo' })
@@ -107,6 +148,7 @@ function SoloForm({ rule, go, needsPasscode }: { rule: { min: number; max: numbe
           {err === 'wrong_passcode' && <div id="solo-pass-err" className="err" role="alert">{COPY.soloPasscodeWrong}</div>}
         </div>
       )}
+      {phases && <PacePicker phases={phases} paces={paces} setPaces={setPaces} />}
       <button className="btn go big startsolo" type="submit" disabled={busy || name.trim().length < rule.min || (needsPasscode && !passcode)}
         title={name.trim().length < rule.min ? COPY.soloNeedsName : needsPasscode && !passcode ? COPY.soloNeedsPasscode : undefined}>{busy ? COPY.soloStarting : standalone() ? COPY.aloneStart : COPY.soloStart}</button>
     </form>
@@ -127,15 +169,27 @@ export function StartPage({ go }: { go: (path: string) => void }) {
     const id = setInterval(() => void load(), 10_000)
     return () => clearInterval(id)
   }, [load, alone])
+  const yourGames = games && games.length > 0 && (
+    <section className="panel">
+      <div className="panel-head lav">{COPY.yourGames}</div>
+      <div className="panel-body">
+        <div className="hint">{COPY.yourGamesLine}</div>
+        <GameList games={games} kept={kept} go={go} />
+      </div>
+    </section>
+  )
   return (
     <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
       <TownStrip height={160}><div className="cornerbtn"><ThemeButton plain /></div></TownStrip>
       <main style={{ maxWidth: 640, width: '100%', margin: '0 auto', padding: '18px 16px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {alone && <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start', paddingTop: 0 }} onClick={() => go('/')}>← {COPY.toLanding}</button>}
           <div className="eyebrow" style={{ fontSize: 13 }}>{COPY.eyebrow}</div>
-          {(open?.title || alone) && <h1>{open?.title ?? COPY.aloneHeading}</h1>}
-          <p className="muted" style={{ fontSize: 16 }}>{COPY.startIntro}</p>
+          {(open?.title || alone) && <h1 className="start-title">{alone ? COPY.aloneHeading : open?.title}</h1>}
+          {!alone && <p className="muted" style={{ fontSize: 16 }}>{COPY.startIntro}</p>}
         </div>
+
+        {alone && yourGames}
 
         {open?.session ? (
           <section className="panel newgame">
@@ -156,33 +210,14 @@ export function StartPage({ go }: { go: (path: string) => void }) {
                 <>
                   <p style={{ fontSize: 15, lineHeight: 1.45 }}>{alone ? COPY.aloneLine : COPY.soloLine}</p>
                   {alone && <div className="hint" role={gamesAreKept() ? undefined : 'status'}>{gamesAreKept() ? COPY.aloneGamesLine : COPY.aloneNotKept}</div>}
-                  <SoloForm rule={open.nameRule} go={go} needsPasscode={open.soloPasscode} />
+                  <SoloForm rule={open.nameRule} go={go} needsPasscode={open.soloPasscode} phases={alone ? open.phases : undefined} />
                 </>
               ) : <p className="muted" role="status">{COPY.soloOff}</p>}
             </div>
           </section>
         )}
 
-        {games && games.length > 0 && (
-          <section className="panel">
-            <div className="panel-head lav">{COPY.yourGames}</div>
-            <div className="panel-body">
-              <div className="hint">{COPY.yourGamesLine}</div>
-              <GameList games={games} kept={kept} go={go} />
-            </div>
-          </section>
-        )}
-
-        {alone && (
-          <section className="panel">
-            <div className="panel-head sky">{COPY.aboutTitle}</div>
-            <div className="panel-body">
-              <p style={{ fontSize: 15, lineHeight: 1.45 }}>{COPY.aboutLine}</p>
-              <p className="muted" style={{ fontSize: 14 }}>{COPY.aboutBy}</p>
-              <a className="linkbtn" style={{ alignSelf: 'flex-start' }} href={COPY.aboutSourceUrl} target="_blank" rel="noreferrer">{COPY.aboutSource}</a>
-            </div>
-          </section>
-        )}
+        {!alone && yourGames}
 
         {!alone && <form onSubmit={(e) => {
           e.preventDefault()

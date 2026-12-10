@@ -565,6 +565,9 @@ export const Clock = S({
   stageEndsAtMs: Ms.nullable(),     // timed stages
   guideEndsAtMs: Ms.nullable(),     // the host's guide countdown for untimed stages
   warnings: z.array(z.number()),    // seconds left at which the countdown changes color
+  // A game of the standalone site runs every phase as long as the longest one (section 17.1):
+  // the clock runs at `base` × the speed of the player, and the timer counts game time / `base`.
+  base: z.number().positive().optional(),
 })
 export type Clock = z.infer<typeof Clock>
 
