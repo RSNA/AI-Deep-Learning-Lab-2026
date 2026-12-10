@@ -15,7 +15,7 @@ import { ClampCard } from '../components/Clamp.tsx'
 import { HelpSheet, Tour, useTour, type TourStep } from '../components/Tour.tsx'
 import { Portrait, Sheet as Dialog } from '../components/ui.tsx'
 import { COPY } from '../copy.ts'
-import { gameNow, useTick } from '../lib/clock.ts'
+import { baseOf, gameNow, useTick } from '../lib/clock.ts'
 import { plainError } from '../lib/errors.ts'
 import { Paragraphs } from '../lib/marks.tsx'
 import { usePlayer } from '../lib/player.ts'
@@ -127,8 +127,8 @@ function ValidateButton({ dv, guide, first, free, onValidate, onWhy, refused, re
   const now = clock ? gameNow(clock) : 0
   const [flash, setFlash] = useState(0)
   if (dv.validating) {
-    const total = dv.validating.completesAtMs - dv.validating.startedAtMs
-    const left = Math.max(0, dv.validating.completesAtMs - now)
+    const total = (dv.validating.completesAtMs - dv.validating.startedAtMs) / baseOf(clock)
+    const left = Math.max(0, dv.validating.completesAtMs - now) / baseOf(clock)
     return (
       <div className="vwrap" data-tour="p2-validate">
         <span className="vwhy">{P2.why.running}</span>
@@ -337,6 +337,8 @@ export function MapBoard({ w, phase, content, dv, words, results, above, status,
   const [briefOpen, setBriefOpen] = useState(() => !store.flag(briefFlag))
   const warning = useWarnings(words.warn)
   const now = clock ? gameNow(clock) : 0
+  // Waits count the seconds of the player at 1×, as the timer does.
+  const b = baseOf(clock)
   const touring = useTour((t) => t.open !== null)
   // The word on money, once, when the fourth action that costs money has been started. Things
   // to read or to watch that cost nothing do not count: they spend no budget.
@@ -532,10 +534,10 @@ export function MapBoard({ w, phase, content, dv, words, results, above, status,
   const rows: ActionRow[] = content.actions.map((a) => {
     const run = dv.actionsRunning.find((r) => r.id === a.id)
     const times = dv.actionsDone.filter((d) => d.id === a.id).length
-    const base = { id: a.id, group: a.group, title: a.title, teaser: a.teaser, money: a.money, developers: a.developers, seconds: a.seconds, storyTime: a.storyTime, opens: a.unlocks.map((u) => labelOf(content, u)), inPlace: a.inPlace, upkeep: a.upkeep && words.upkeep ? words.upkeep(a.upkeep) : null }
+    const base = { id: a.id, group: a.group, title: a.title, teaser: a.teaser, money: a.money, developers: a.developers, seconds: Math.round(a.seconds / b), storyTime: a.storyTime, opens: a.unlocks.map((u) => labelOf(content, u)), inPlace: a.inPlace, upkeep: a.upkeep && words.upkeep ? words.upkeep(a.upkeep) : null }
     if (run) {
-      const left = Math.max(0, (run.completesAtMs - now) / 1000)
-      return { ...base, state: 'running', left, share: 1 - left / a.seconds }
+      const left = Math.max(0, (run.completesAtMs - now) / 1000 / b)
+      return { ...base, state: 'running', left, share: 1 - left / (a.seconds / b) }
     }
     // An action that may be done again stays open after it finished, and says how often it was done.
     const again = a.repeat && times > 0 ? { again: words.again, tag: words.doneTimes?.(times) } : {}

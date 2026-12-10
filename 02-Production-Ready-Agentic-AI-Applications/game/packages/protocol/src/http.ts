@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { AvatarId, Kind, Mode, StageId } from './ids.ts'
 import { ReportCard, ResultReply, type ResultBody } from './report.ts'
+import { SoloSpeed } from './messages.ts'
 import { ReviewReply } from './review.ts'
 import { Board, PhaseContent, SystemRef, Text } from './views.ts'
 
@@ -18,6 +19,11 @@ export const SessionPublic = S({
 })
 export type SessionPublic = z.infer<typeof SessionPublic>
 
+/** Each phase by its name and how long it plays, in game seconds. */
+const PhaseLength = S({ label: Text, playSeconds: z.number().int().positive() })
+export const PhasePlan = S({ planning: PhaseLength, development: PhaseLength, maintaining: PhaseLength })
+export type PhasePlan = z.infer<typeof PhasePlan>
+
 /**
  * The session with a facilitator that takes players now, or null, and whether anyone may start
  * a single-player game (section 7.2).
@@ -28,11 +34,20 @@ export const OpenSession = S({
   soloPasscode: z.boolean(),        // a single-player game asks for a passcode
   title: Text.nullable(),
   nameRule: S({ min: z.number().int(), max: z.number().int() }),
+  /** Each phase by its name and how long it plays in game seconds. The standalone site sends it, so that its start page can offer a pace for each phase (section 17.1). */
+  phases: PhasePlan.optional(),
 })
 export type OpenSession = z.infer<typeof OpenSession>
 
-/** `POST /api/solo`: a single-player game for this practice. The reply is a join result. */
-export const SoloBody = S({ name: z.string().max(200), avatar: z.string().max(16).optional(), passcode: z.string().max(200).optional() })
+/**
+ * The speed the clock of each phase starts at in a single-player game, as its player chose it
+ * before the game. The Speed buttons still change it during a phase (section 17.1).
+ */
+export const SoloPaces = S({ planning: SoloSpeed, development: SoloSpeed, maintaining: SoloSpeed })
+export type SoloPaces = z.infer<typeof SoloPaces>
+
+/** `POST /api/solo`: a single-player game for this practice. The reply is a join result. `paces` is read by the standalone site only. */
+export const SoloBody = S({ name: z.string().max(200), avatar: z.string().max(16).optional(), passcode: z.string().max(200).optional(), paces: SoloPaces.optional() })
 export type SoloBody = z.infer<typeof SoloBody>
 
 /**

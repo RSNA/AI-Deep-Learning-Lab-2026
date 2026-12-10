@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { COLUMNS, PHASES, SOLO_SPEEDS, phaseOfStage, type PhaseId, type SlideView, type SystemRef, type Welcome } from '@lab02/protocol'
 import { COPY, PHASE_NUMBER, SOLO_NEXT, STAGE_TITLE } from '../copy.ts'
-import { timeIsUp, useTick } from '../lib/clock.ts'
+import { speedLabel, speedOf, timeIsUp, useTick } from '../lib/clock.ts'
 import { api, standalone } from '../lib/net.ts'
 import { usePlayer, forgetPlayer } from '../lib/player.ts'
 import { store } from '../lib/storage.ts'
@@ -686,7 +686,7 @@ function SoloBar() {
     return () => window.removeEventListener('keydown', on)
   }, [onSlide])
   if (!shown) return null
-  const speed = clock?.clock.scale ?? 1
+  const speed = speedOf(clock)
   const say = view.stage === 'lobby' ? COPY.soloLobby : over ? COPY.soloOver : solo.timed ? (speed === 1 ? (standalone() ? COPY.alonePlaying : COPY.soloPlaying) : (standalone() ? COPY.alonePlayingAt : COPY.soloPlayingAt)(speedLabel(speed))) : onSlide ? COPY.soloSlides : COPY.soloResult
   return (
     <div className={`solobar${over ? ' over' : ''}${solo.timed ? ' timed' : ''}`} role="group" aria-label={COPY.soloWord}>
@@ -717,11 +717,6 @@ function SoloBar() {
       )}
     </div>
   )
-}
-
-/** A speed as the strip writes it: ¼×, ½×, 1×, 2×, 4×. */
-function speedLabel(x: number): string {
-  return `${x === 0.25 ? '¼' : x === 0.5 ? '½' : String(x)}×`
 }
 
 // ------------------------------------------------------------------------------------------

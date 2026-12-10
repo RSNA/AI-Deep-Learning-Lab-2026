@@ -3,7 +3,7 @@
 // `playerApi` takes its `fetch`, and `GameConnection` takes its `WebSocket`. It knows one kind
 // of game, the single-player game, and nothing of sessions, facilitators or projectors.
 import type { Pack } from '@lab02/content-schema'
-import { checkName } from '@lab02/engine'
+import { checkName, project } from '@lab02/engine'
 import {
   CLOSE, CODE_ALPHABET, CODE_LENGTH, CmdEnvelope, Hello, ReportCard, ResultBody, ResultsBody, Review, SoloBody, normalizeCode,
   type GameSummary, type JoinResult, type OpenSession,
@@ -211,7 +211,7 @@ export class LocalServer {
   private open(): OpenSession {
     const { game } = this.env.pack
     const rule = game.join.practice_name
-    return { session: null, solo: true, soloPasscode: false, title: game.game.title, nameRule: { min: rule.min_chars, max: rule.max_chars } }
+    return { session: null, solo: true, soloPasscode: false, title: game.game.title, nameRule: { min: rule.min_chars, max: rule.max_chars }, phases: project.phasePlan(this.env.pack) }
   }
 
   private async solo(raw: unknown): Promise<Response> {
@@ -224,7 +224,7 @@ export class LocalServer {
     const taken = new Set(all.map((g) => g.code))
     let code = newCode()
     while (taken.has(code)) code = newCode()
-    const made = LocalGame.create(this.env, { code, name: named.name, avatar: body.data.avatar ?? null, playerId: `p${newHex(6)}`, token: newHex(32), rejoinCode: newCode() })
+    const made = LocalGame.create(this.env, { code, name: named.name, avatar: body.data.avatar ?? null, playerId: `p${newHex(6)}`, token: newHex(32), rejoinCode: newCode(), paces: body.data.paces ?? null })
     if (!made.ok) return bad(400, made.error)
     await made.game.persist()
     // The oldest games make room. A game that is still open goes last.

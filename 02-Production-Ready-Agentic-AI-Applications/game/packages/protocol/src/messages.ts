@@ -11,6 +11,8 @@ const S = <T extends Record<string, z.ZodType>>(shape: T) => z.strictObject(shap
 /** The speeds the clock of a single-player game may run at. 1 is the pace of a room, 2 makes every second count twice. */
 export const SOLO_SPEEDS = [0.25, 0.5, 1, 2, 4] as const
 export type SoloSpeed = (typeof SOLO_SPEEDS)[number]
+/** One of the speeds of `SOLO_SPEEDS`, as a schema. */
+export const SoloSpeed = z.union(SOLO_SPEEDS.map((x) => z.literal(x)))
 
 export const PlayerCommand = z.discriminatedUnion('type', [
   S({ type: z.literal('planning.investigate'), payload: S({ id: z.string().max(80) }) }),
@@ -31,7 +33,7 @@ export const PlayerCommand = z.discriminatedUnion('type', [
   S({ type: z.literal('solo.slide'), payload: S({ delta: z.union([z.literal(1), z.literal(-1)]) }) }),
   S({ type: z.literal('solo.end_now'), payload: S({}) }),
   // The speed of the clock of a single-player game. It acts on the server's clock, not on the engine.
-  S({ type: z.literal('solo.speed'), payload: S({ speed: z.union(SOLO_SPEEDS.map((x) => z.literal(x))) }) }),
+  S({ type: z.literal('solo.speed'), payload: S({ speed: SoloSpeed }) }),
 ])
 export type PlayerCommand = z.infer<typeof PlayerCommand>
 export type PlayerCommandType = PlayerCommand['type']

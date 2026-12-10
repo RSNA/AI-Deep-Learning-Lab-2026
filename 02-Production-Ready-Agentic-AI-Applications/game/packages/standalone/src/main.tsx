@@ -16,6 +16,7 @@ import { BUILD, installLocalServer, reloadForNewBuild } from '../../client/src/l
 import { initTheme } from '../../client/src/lib/theme.ts'
 import { PlayPage } from '../../client/src/pages/Play.tsx'
 import { ResultPage } from '../../client/src/pages/Result.tsx'
+import { LandingPage } from '../../client/src/pages/Landing.tsx'
 import { StartPage } from '../../client/src/pages/Start.tsx'
 import { LocalServer, type Channel } from './local/server.ts'
 import { browserStorage } from './local/storage.ts'
@@ -49,7 +50,9 @@ function App() {
   if (pathname === '/play') return <PlayPage go={go} />
   const res = /^\/result(?:\/([A-Za-z0-9]{4,8}))?\/?$/.exec(pathname)
   if (res) return <ResultPage key={res[1] ?? ''} code={res[1] ?? null} go={go} />
-  return <StartPage go={go} />
+  // The landing page says what the game is. The start page (`/home`) sets up a new game and lists the games of this browser.
+  if (pathname === '/home') return <StartPage go={go} />
+  return <LandingPage go={go} />
 }
 
 /** Tabs of one browser tell each other who plays a game, so that it is played in one tab at a time. */

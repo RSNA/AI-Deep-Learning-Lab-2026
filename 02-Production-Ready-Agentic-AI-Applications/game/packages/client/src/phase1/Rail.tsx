@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PlanningContent, PlanningView, Welcome } from '@lab02/protocol'
 import { Portrait } from '../components/ui.tsx'
-import { gameNow, useTick } from '../lib/clock.ts'
+import { baseOf, gameNow, useTick } from '../lib/clock.ts'
 import { plainError } from '../lib/errors.ts'
 import { usePlayer, type Bubble } from '../lib/player.ts'
 import { useTheme } from '../lib/theme.ts'
@@ -79,9 +79,11 @@ export function InvestigationList({ content, pv, onShowCard, phone = false }: { 
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null)
   const investigate = useInvestigate((id, text) => { setRefused({ id, text }); setTimeout(() => setRefused((r) => (r?.id === id ? null : r)), 6000) })
   const now = clock ? gameNow(clock) : 0
+  // Waits count the seconds of the player at 1×, as the timer does.
+  const b = baseOf(clock)
   const done = new Set(pv.tiles.map((t) => t.investigation))
   const playing = pv.status === 'playing'
-  const nextFreeIn = pv.running.length ? Math.min(...pv.running.map((r) => (r.completesAtMs - now) / 1000)) : 0
+  const nextFreeIn = pv.running.length ? Math.min(...pv.running.map((r) => (r.completesAtMs - now) / 1000 / b)) : 0
   const anyStarted = pv.running.length > 0 || pv.tiles.length > 0
   const cast = welcome.system.cast
   // An interview that ends keeps its lines on screen until the player acts (section 10.4): read
@@ -112,7 +114,7 @@ export function InvestigationList({ content, pv, onShowCard, phone = false }: { 
         const ci = inv.character ? cast.findIndex((x) => x.id === inv.character) : -1
         const c = ci >= 0 ? cast[ci] : undefined
         const state = isDone ? 'done' : !playing ? 'locked' : run ? 'run' : fits ? 'ready' : 'wait'
-        const left = run ? (run.completesAtMs - now) / 1000 : 0
+        const left = run ? (run.completesAtMs - now) / 1000 / b : 0
         // The lines of a running interview: those the server released, as they arrived.
         const lines = run ? (run.lines.length ? run.lines : said.filter((b) => b.inv === inv.id).map((b) => b.text)) : []
         return (
@@ -127,14 +129,14 @@ export function InvestigationList({ content, pv, onShowCard, phone = false }: { 
                 </div>
               )}
               <div className="tz">{inv.teaser}</div>
-              <div className="meta"><Blocks n={inv.bandwidth} /> <span>{P1.wait(inv.seconds, inv.storyTime)}</span></div>
+              <div className="meta"><Blocks n={inv.bandwidth} /> <span>{P1.wait(Math.round(inv.seconds / b), inv.storyTime)}</span></div>
             </div>
             <div className="iact">
               {state === 'done' && <button type="button" className="ibtn done" onClick={() => onShowCard(inv.id)} aria-label={`${P1.done}: ${P1.showCard} ${inv.title}`}>✓ {P1.done}</button>}
               {state === 'run' && (
                 <div className="ibtn run" role="status">
                   <span className="runtxt">{P1.left(left)}</span>
-                  <span className="runbar"><i style={{ width: `${100 * (1 - left / inv.seconds)}%` }} /></span>
+                  <span className="runbar"><i style={{ width: `${100 * (1 - left / (inv.seconds / b))}%` }} /></span>
                 </div>
               )}
               {state === 'ready' && <button type="button" className="ibtn start" onClick={() => investigate(inv.id)}>{P1.start}</button>}
